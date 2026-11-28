@@ -67,6 +67,9 @@ class QualityTests(unittest.TestCase):
             self.score({**trial, "records": []})["metrics_at_k"]["1"]["visible_recall"],
             0,
         )
+        self.assertEqual(
+            self.score({**trial, "records": []})["context_visible_hits"], 1
+        )
 
     def test_source_role_session_text_and_time_are_checked(self):
         for change, issue in [
@@ -237,6 +240,53 @@ class QualityTests(unittest.TestCase):
         self.assertEqual(row["source_issues"]["future_journal_hint"], 1)
         self.assertEqual(row["source_issues"]["unverifiable_journal_hint_time"], 1)
         self.assertEqual(row["metrics_at_k"]["1"]["pointer_hits"], 0)
+
+    def test_inventory_coverage_does_not_certify_visible_journal_content(self):
+        self.db.executescript("""
+        CREATE TABLE journals(session_id,captured_at,body);
+        INSERT INTO journals VALUES('native','2026-01-01T10:00:00Z','first activity');
+        INSERT INTO journals VALUES('native','2026-01-01T10:00:30Z','second activity');
+        """)
+        query = {
+            **self.query,
+            "kind": "activity",
+            "filters": {
+                **self.query["filters"],
+                "from_date": "2026-01-01",
+                "through_date": "2026-01-01",
+            },
+        }
+        case = {
+            "category": "scope",
+            "answerability": "journal_inventory",
+            "units": [],
+            "activity_groups": ["native|2026-01-01"],
+        }
+        activity = {
+            "session_id": "native",
+            "date": "2026-01-01",
+            "captured_at": "2026-01-01T10:00:30Z",
+            "folder_id": "f",
+            "summary": "2026-01-01T10:00:00.000+00:00\nfirst activity\n\n2026-01-01T10:00:30Z\nsecond",
+            "summary_truncated": True,
+        }
+        trial = {"status": "ok", "latency_ms": 1, "activity": [activity]}
+        row = score_case(query, case, trial, self.db, [1])
+        self.assertEqual(row["activity_group_recall"], 1)
+        self.assertEqual(row["expected_journal_entries"], 2)
+        self.assertEqual(row["fully_visible_journal_entries"], 1)
+        row = score_case(
+            query,
+            case,
+            {
+                **trial,
+                "activity": [{**activity, "captured_at": "2026-01-01T10:02:00Z"}],
+            },
+            self.db,
+            [1],
+        )
+        self.assertEqual(row["activity_group_recall"], 0)
+        self.assertEqual(row["fully_visible_journal_entries"], 0)
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import tempfile
@@ -5,12 +6,34 @@ import types
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
-from service_replay import REMOTE
+from service_replay import REMOTE, run
 
 
 class ServiceReplayTests(unittest.TestCase):
+    def test_unsupported_filter_is_rejected_before_network_or_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            manifest = {
+                "queries": [
+                    {"case_id": "q", "filters": {"session": "must-not-be-ignored"}}
+                ]
+            }
+            path = p / "queries"
+            path.write_text(json.dumps(manifest))
+            args = SimpleNamespace(
+                queries=path,
+                sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
+                output=p / "out",
+            )
+            with patch("service_replay.subprocess.run") as call:
+                with self.assertRaisesRegex(ValueError, "Unsupported"):
+                    run(args)
+                call.assert_not_called()
+            self.assertFalse(args.output.exists())
+
     def test_distinct_sessions_round_robin_and_read_identity(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "source.py"

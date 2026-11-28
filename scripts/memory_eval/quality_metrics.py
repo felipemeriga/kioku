@@ -10,6 +10,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import sqlite3
 from collections import Counter, defaultdict
 from datetime import datetime
@@ -56,6 +57,20 @@ def unique_records(records):
             seen.add(key)
             out.append(row)
     return out
+
+
+def journal_entry_visible(entry, summary):
+    # The API can render .852+00:00 while the frozen projection has .852000+00:00.
+    # Compare timestamp values, then require the complete literal body after it.
+    for marker in re.finditer(r"(?m)^(\d{4}-\d{2}-\d{2}T[^\n]{1,50})\n", summary):
+        try:
+            if stamp(marker[1]) == stamp(entry["captured_at"]) and summary.startswith(
+                entry["body"], marker.end()
+            ):
+                return True
+        except (TypeError, ValueError):
+            continue
+    return False
 
 
 def validate(queries, gold, db, manifest_hash):
@@ -205,6 +220,16 @@ def score_case(query, case, trial, db, ks, strategy=None):
     discovered_units = sum(
         any(a["session_id"] in hint_sessions for a in u["alternatives"]) for u in units
     )
+    context_hits = sum(
+        any(
+            identity(r) == (a["session_id"], a["event_id"])
+            and identity(r) not in invalid
+            and a["quote"] in (r.get("excerpt") or "")
+            for a in unit["alternatives"]
+            for r in records + expanded
+        )
+        for unit in units
+    )
     per_k = {}
     first_rank = None
     relevant_keys = {
@@ -289,6 +314,23 @@ def score_case(query, case, trial, db, ks, strategy=None):
         f"{r.get('session_id')}|{r.get('date')}" for r in activity
     } - invalid_activity
     activity_recall = len(expected & actual) / len(expected) if expected else None
+    expected_entries = visible_entries = 0
+    if query["kind"] == "activity":
+        zone = ZoneInfo(query["filters"].get("timezone", "UTC"))
+        for entry in db.execute("SELECT session_id,captured_at,body FROM journals"):
+            day = stamp(entry["captured_at"]).astimezone(zone).date().isoformat()
+            key = f"{entry['session_id']}|{day}"
+            if key not in expected or stamp(entry["captured_at"]) > stamp(
+                query["filters"]["as_of"]
+            ):
+                continue
+            expected_entries += 1
+            visible_entries += bool(entry["body"]) and any(
+                f"{r.get('session_id')}|{r.get('date')}" == key
+                and key not in invalid_activity
+                and journal_entry_visible(entry, r.get("summary") or "")
+                for r in activity
+            )
     return {
         "case_id": query["case_id"],
         "category": query["category"],
@@ -299,6 +341,8 @@ def score_case(query, case, trial, db, ks, strategy=None):
         "stage_calls": trial.get("calls", []),
         "latency_ms": trial["latency_ms"],
         "returned_unique_originals": len(records),
+        "context_visible_hits": context_hits,
+        "context_units": len(units),
         "known_relevant_originals": judged,
         "unjudged_originals": len(records) - judged,
         "reciprocal_rank": 1 / first_rank if first_rank else 0 if units else None,
@@ -315,6 +359,11 @@ def score_case(query, case, trial, db, ks, strategy=None):
         "expected_activity_groups": len(expected),
         "returned_activity_groups": len(actual),
         "activity_group_recall": activity_recall,
+        "expected_journal_entries": expected_entries,
+        "fully_visible_journal_entries": visible_entries,
+        "truncated_activity_groups": sum(
+            r.get("summary_truncated") is True for r in activity
+        ),
         "missing_activity_groups": sorted(expected - actual),
         "unexpected_activity_groups": sorted(actual - expected),
         "activity_inventory_limited": trial.get("activity_inventory_limited", False),
@@ -330,6 +379,8 @@ def aggregate(rows, ks):
         "latency_p50_ms": percentile([r["latency_ms"] for r in rows], 0.5),
         "latency_p95_ms": percentile([r["latency_ms"] for r in rows], 0.95),
         "original_backed_cases": len(positive),
+        "context_visible_hits": sum(r["context_visible_hits"] for r in positive),
+        "context_units": sum(r["context_units"] for r in positive),
         "mrr": sum(r["reciprocal_rank"] for r in positive) / len(positive)
         if positive
         else None,
@@ -397,6 +448,15 @@ def aggregate(rows, ks):
         sum(r["activity_group_recall"] for r in overview) / len(overview)
         if overview
         else None
+    )
+    result["expected_journal_entries"] = sum(
+        r["expected_journal_entries"] for r in overview
+    )
+    result["fully_visible_journal_entries"] = sum(
+        r["fully_visible_journal_entries"] for r in overview
+    )
+    result["truncated_activity_groups"] = sum(
+        r["truncated_activity_groups"] for r in overview
     )
     return result
 

@@ -94,6 +94,14 @@ def run(args):
     if not 1 <= len(cases) <= 100 or len({c["case_id"] for c in cases}) != len(cases):
         raise ValueError("Expected 1-100 unique cases")
     for case in cases:
+        if set(case["filters"]) - {
+            "folder",
+            "as_of",
+            "timezone",
+            "from_date",
+            "through_date",
+        }:
+            raise ValueError("Unsupported service replay filter")
         UUID(case["filters"]["folder"])
         stamp(case["filters"]["as_of"])
         if case["kind"] not in {"activity", "original"} or len(case["question"]) > 2000:
