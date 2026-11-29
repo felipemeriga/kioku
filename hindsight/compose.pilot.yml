@@ -21,6 +21,7 @@ services:
       context: ..
       dockerfile: hindsight/Dockerfile
     container_name: kioku-hindsight
+    hostname: kioku-hindsight
     env_file: ${HINDSIGHT_ENV_FILE:?private Hindsight configuration required}
     networks: [kioku]
     ports: ["127.0.0.1:8888:8888"]
@@ -32,6 +33,12 @@ services:
     cpus: 2
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/health/ready', timeout=8).close()"]
+      interval: 30s
+      timeout: 10s
+      start_period: 180s
+      retries: 3
 networks:
   kioku:
     external: true
