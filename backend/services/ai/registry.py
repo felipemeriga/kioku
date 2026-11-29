@@ -18,6 +18,7 @@ TASK_POLICIES = {
     "image_ocr": TaskPolicy(),
     "text_to_sql": TaskPolicy(),
     "eval_judge": TaskPolicy(),
+    "hindsight_memory": TaskPolicy(),
     "rag_agent": TaskPolicy(profile="chat", tools=True),
     "rag_agent_sonnet": TaskPolicy(profile="chat", tools=True),
     "folder_summary_doc": TaskPolicy(),

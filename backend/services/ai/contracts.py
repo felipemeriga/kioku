@@ -12,7 +12,7 @@ from services.ai.registry import TASK_POLICIES
 def completion_schema(operation: str, *, judge_schema: dict | None = None) -> dict:
     output = TASK_POLICIES[operation].output
     if judge_schema is not None:
-        if operation != "eval_judge":
+        if operation not in {"eval_judge", "hindsight_memory"}:
             raise ExecutionError("unsupported_judge_schema")
         properties = {"value": judge_schema}
     elif output == "queries":

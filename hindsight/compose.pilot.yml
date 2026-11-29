@@ -1,0 +1,39 @@
+# Run from the repository root with private env files outside the checkout.
+# No public ingress. Replace the pilot bridge with the backend route after release.
+services:
+  bridge:
+    build:
+      context: ..
+      dockerfile: hindsight/Dockerfile.bridge
+      args:
+        BACKEND_IMAGE: ${BACKEND_IMAGE:?immutable backend image required}
+    container_name: kioku-hindsight-bridge
+    env_file:
+      - ${BACKEND_ENV_FILE:?backend subscription and Supabase configuration required}
+      - ${BRIDGE_ENV_FILE:?private bank scopes and bridge token required}
+    networks: [kioku]
+    restart: unless-stopped
+    mem_limit: 512m
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+  hindsight:
+    build:
+      context: ..
+      dockerfile: hindsight/Dockerfile
+    container_name: kioku-hindsight
+    env_file: ${HINDSIGHT_ENV_FILE:?private Hindsight configuration required}
+    networks: [kioku]
+    ports: ["127.0.0.1:8888:8888"]
+    volumes:
+      - models:/root/.cache/huggingface
+      - ${SUPABASE_CA_FILE:?Supabase CA required}:/etc/kioku/supabase-ca.crt:ro
+    restart: unless-stopped
+    mem_limit: 3g
+    cpus: 2
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+networks:
+  kioku:
+    external: true
+volumes:
+  models:
