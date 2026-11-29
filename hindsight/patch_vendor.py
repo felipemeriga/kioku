@@ -62,11 +62,30 @@ def patch_original_timestamps(path):
     path.write_text(source.replace(anchor, replacement))
 
 
+def patch_original_delta(path):
+    source = path.read_text()
+    anchor = "    # Delta RUNS for a store-owned (PG-free) bank."
+    replacement = """    # Kioku original batches carry distinct per-record metadata and timestamps.
+    # The vendor delta helper copies the first content's provenance to every
+    # changed chunk. Full retain preserves each original's own source identity.
+    if len(contents) > 1 and any(
+        (content.metadata or {}).get("source_kind") == "original" for content in contents
+    ):
+        return None
+    # Delta RUNS for a store-owned (PG-free) bank."""
+    if replacement in source:
+        return
+    if source.count(anchor) != 1:
+        raise RuntimeError("Pinned Hindsight original delta patch no longer matches")
+    path.write_text(source.replace(anchor, replacement))
+
+
 if __name__ == "__main__":
     spec = importlib.util.find_spec("hindsight_api")
     root = Path(spec.submodule_search_locations[0])
     patch(root / "engine/memory_engine.py")
     patch_original_timestamps(root / "engine/retain/fact_extraction.py")
+    patch_original_delta(root / "engine/retain/orchestrator.py")
     http = root / "api/http.py"
     if "# Kioku originals can contain credentials:" not in http.read_text():
         patch_http_errors(http)
