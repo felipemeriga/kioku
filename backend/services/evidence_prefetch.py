@@ -10,7 +10,7 @@ from dateutil.parser import isoparse
 
 MONTHS = {name.lower(): i for i, name in enumerate(calendar.month_name) if name}
 MONTH_PATTERN = "|".join(MONTHS)
-CUTOFF = r"as of|before|by the end of|by end of|até"
+CUTOFF = r"as of|before|by the end of|by end of|by|até"
 ISO_DATE = r"\d{4}-\d{2}-\d{2}"
 PORTUGUESE_YESTERDAY_RANGE = r"(?:de|entre) ontem (?:pra|para|a|até|e) hoje"
 CLOCK = r"\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?"
@@ -159,7 +159,11 @@ def date_filters(question, timezone, now=None):
     cutoff_words = re.sub(r"\bday before yesterday\b", "", low)
     if re.search(r"\bbefore\b", cutoff_words) and start == end:
         return {"as_of": (end - timedelta(days=1)).isoformat()}
-    if re.search(r"\b(?:as of|by the end of|by end of|até)\b", low):
+    by_date = re.search(
+        rf"\bby\s+(?:{ISO_DATE}|(?:{MONTH_PATTERN})\s+\d{{1,2}}|yesterday|today)\b",
+        low,
+    )
+    if re.search(r"\b(?:as of|by the end of|by end of|até)\b", low) or by_date:
         return {"as_of": end.isoformat()}
     return {"from_date": start.isoformat(), "through_date": end.isoformat()}
 

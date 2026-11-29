@@ -50,6 +50,16 @@ def test_source_intent(question, expected):
         ),
         ("Work from November 2–6, 2026", {"from_date": "2026-11-02", "through_date": "2026-11-06"}),
         ("What did we know by the end of November 5, 2026?", {"as_of": "2026-11-05"}),
+        (
+            "By November 20, 2026, had we already worked on the second assister on NHL goals?",
+            {"as_of": "2026-11-20"},
+        ),
+        ("Had we tried reconnecting by 2026-11-20?", {"as_of": "2026-11-20"}),
+        ("What did we know by yesterday?", {"as_of": "2026-11-07"}),
+        (
+            "What was changed by Mark on November 20, 2026?",
+            {"from_date": "2026-11-20", "through_date": "2026-11-20"},
+        ),
         ("What did we try before November 5, 2026?", {"as_of": "2026-11-04"}),
         (
             "Work from 2026-10-31 through 2026-11-02",
