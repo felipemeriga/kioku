@@ -70,7 +70,12 @@ class KiokuSubscription(LLMInterface):
             else text
         )
         native_usage = payload.get("usage") or {}
-        inputs = native_usage.get("input_tokens", 0)
+        cached = native_usage.get("cache_read_tokens", 0)
+        inputs = (
+            native_usage.get("input_tokens", 0)
+            + cached
+            + native_usage.get("cache_creation_tokens", 0)
+        )
         outputs = native_usage.get("output_tokens", 0)
         return LLMCallResult(
             content=content,
@@ -78,7 +83,7 @@ class KiokuSubscription(LLMInterface):
                 input_tokens=inputs,
                 output_tokens=outputs,
                 total_tokens=inputs + outputs,
-                cached_tokens=native_usage.get("cache_read_input_tokens", 0),
+                cached_tokens=cached,
             ),
         )
 

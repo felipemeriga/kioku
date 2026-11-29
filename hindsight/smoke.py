@@ -60,6 +60,33 @@ def main():
         assert "rejected" in texts.lower(), "Recall omitted the earlier decision"
         assert "approved" in texts.lower(), "Recall omitted the later decision"
         timings["recall"] = round(time.monotonic() - start, 3)
+        documents = {item.get("document_id") for item in payload["results"]}
+        assert f"synthetic/{marker}/2026-11-20" in documents
+        assert f"synthetic/{marker}/2026-11-25" in documents
+        start = time.monotonic()
+        historical = client.post(
+            f"/v1/default/banks/{bank}/memories/recall",
+            json={
+                "query": f"What decision was made about {marker}?",
+                "types": ["world", "experience"],
+                "max_tokens": 4096,
+                "budget": "low",
+                "temporal_window": {
+                    "start": "2026-11-20T00:00:00Z",
+                    "end": "2026-11-22T23:59:59Z",
+                },
+            },
+        )
+        historical.raise_for_status()
+        historical_results = historical.json()["results"]
+        historical_text = " ".join(item["text"] for item in historical_results).lower()
+        assert "rejected" in historical_text, (
+            "Historical recall omitted the earlier decision"
+        )
+        assert "approved" not in historical_text, (
+            "Historical recall leaked the later event"
+        )
+        timings["historical_recall"] = round(time.monotonic() - start, 3)
         print(
             json.dumps(
                 {
@@ -67,6 +94,7 @@ def main():
                     "marker": marker,
                     "timings_seconds": timings,
                     "results": payload["results"],
+                    "historical_results": historical_results,
                 },
                 indent=2,
             )

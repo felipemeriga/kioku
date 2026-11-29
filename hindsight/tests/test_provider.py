@@ -31,7 +31,12 @@ def test_structured_output_bank_and_usage(monkeypatch):
                 200,
                 json={
                     "text": '{"facts":["known"]}',
-                    "usage": {"input_tokens": 10, "output_tokens": 5},
+                    "usage": {
+                        "input_tokens": 10,
+                        "output_tokens": 5,
+                        "cache_read_tokens": 3,
+                        "cache_creation_tokens": 2,
+                    },
                 },
             )
 
@@ -42,7 +47,8 @@ def test_structured_output_bank_and_usage(monkeypatch):
             [{"role": "user", "content": "task"}], response_format=Facts
         )
         assert result.content.facts == ["known"]
-        assert result.usage.total_tokens == 15
+        assert result.usage.total_tokens == 20
+        assert result.usage.cached_tokens == 3
         await provider.cleanup()
 
     asyncio.run(run())
