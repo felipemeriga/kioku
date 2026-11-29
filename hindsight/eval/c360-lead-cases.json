@@ -5,7 +5,7 @@
  {"id":"invalid-clock","query":"What changed when NBA scoreboard clock values were invalid?","days":["2026-11-10"],"terms":[["clock"],["None"]]},
  {"id":"alloy-smoke","query":"Did we ever test sending an Alloy OTLP smoke log into Grafana Loki?","days":["2026-11-10"],"terms":[["Alloy","OTLP"],["Loki"]]},
  {"id":"consumer-groups","query":"Have we tried stable consumer-group IDs for NBA live ingestion while keeping replay IDs random?","days":["2026-11-13"],"terms":[["consumer"],["replay","random"]]},
- {"id":"gap-detection","query":"How did we validate the five-second NHL ball or puck tracking-gap detector?","days":["2026-11-13"],"terms":[["gap","puck"],["five","5","six"]]},
+ {"id":"gap-detection","query":"How did we validate the five-second NHL ball or puck tracking-gap detector?","days":["2026-11-12","2026-11-13"],"terms":[["gap","puck"],["five","5"],["six","6"]],"source_note":"The original 2026-11-12 session discusses the five-second backtest and six expected outages; November 13 is the later merge day, not the only valid experiment day."},
  {"id":"shutdown-errors","query":"Why did NBA live stream discovery failed and OTLP export errors appear during SIGTERM shutdown with no active games?","days":["2026-11-16"],"terms":[["SIGTERM","shutdown"],["discovery","OTLP"]]},
  {"id":"otlp-route","query":"Have we investigated No route to host os error 113 from the ingester OTLP gRPC exporter?","days":["2026-11-19"],"terms":[["OTLP","export"],["Alloy","route"]]},
  {"id":"compact-metrics","query":"What was the status of the compact player metrics work in PR 517 and the 49 documented fields? Was real playback verified?","days":["2026-11-25"],"terms":[["517"],["49","playback"]]},
