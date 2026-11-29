@@ -275,7 +275,12 @@ def prefetch(question, user_timezone, execute, *, filename=None, folders=(), rep
         and args["query"].strip()
         and not {"session", "from_date", "through_date"}.intersection(args)
     ):
-        args.update(strategy="journal_guided", evidence_mode="cached_preview")
+        from services.hindsight_memory import configured
+
+        args.update(
+            strategy="semantic" if configured() else "journal_guided",
+            evidence_mode="cached_preview",
+        )
     pages = []
 
     def decoded(value):

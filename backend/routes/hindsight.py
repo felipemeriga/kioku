@@ -3,6 +3,7 @@
 import hmac
 import json
 import os
+import re
 from uuid import UUID
 
 from fastapi import APIRouter, Header, HTTPException
@@ -30,7 +31,31 @@ def authorize_bank(bank_id: str, authorization: str | None) -> ExecutionScope:
     banks = json.loads(os.getenv("HINDSIGHT_BANK_SCOPES", "{}"))
     grant = banks.get(bank_id)
     if not grant:
-        raise HTTPException(403, "Memory bank is not registered")
+        match = re.fullmatch(r"kioku-([0-9a-f-]{36})-([0-9a-f-]{36})(?:-originals)?", bank_id)
+        if not match:
+            raise HTTPException(403, "Memory bank is not registered")
+        from db.client import get_supabase_thread_safe
+
+        try:
+            owner, folder = str(UUID(match[1])), str(UUID(match[2]))
+        except ValueError as exc:
+            raise HTTPException(403, "Memory bank is not registered") from exc
+        rows = (
+            get_supabase_thread_safe()
+            .table("folders")
+            .select("id")
+            .eq("id", folder)
+            .eq("user_id", owner)
+            .eq("kind", "repo")
+            .limit(1)
+            .execute()
+            .data
+            or []
+        )
+        if not rows:
+            raise HTTPException(403, "Memory repository is unavailable")
+        grant = {"owner_id": owner, "folder_ids": [folder]}
+
     owner = str(UUID(grant["owner_id"]))
     folders = tuple(str(UUID(folder)) for folder in grant["folder_ids"])
     if not folders:

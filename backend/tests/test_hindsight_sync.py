@@ -1,0 +1,96 @@
+from unittest.mock import Mock
+
+import httpx
+import pytest
+
+from services import hindsight_sync as sync
+
+
+def response(http_status=200, **body):
+    return httpx.Response(http_status, json=body, request=httpx.Request("GET", "http://memory/test"))
+
+
+@pytest.fixture
+def job(monkeypatch):
+    monkeypatch.setattr(sync, "ensure_bank", Mock())
+    monkeypatch.setattr(sync, "bank_name", lambda *args: "test-bank")
+    monkeypatch.setattr(sync, "update", Mock())
+    monkeypatch.setattr(sync, "journal_item", Mock(return_value={"content": "source"}))
+    monkeypatch.setattr(sync, "retire_journal_versions", Mock())
+    return dict(
+        id="job",
+        user_id="owner",
+        folder_id="repo",
+        source_kind="journal",
+        source_identity="2026-11-29",
+        source_sha="a" * 64,
+        document_ids=[],
+        operation_id=None,
+        source_parser_version=1,
+    )
+
+
+def test_admission_intent_is_saved_before_native_post_and_lost_ack_reuses_identity(
+    job, monkeypatch
+):
+    client = Mock()
+    client.get.return_value = response(404)
+    calls = []
+    sync.update.side_effect = lambda *args, **kwargs: calls.append(kwargs)
+
+    def post(*args, **kwargs):
+        assert calls[-1]["operation_id"] == kwargs["json"]["operation_id"]
+        assert calls[-1]["document_ids"] == [kwargs["json"]["items"][0]["document_id"]]
+        return response(operation_id=kwargs["json"]["operation_id"])
+
+    client.post.side_effect = post
+    monkeypatch.setattr(sync, "client", lambda: client)
+    sync.process_job(Mock(), job)
+    identity = client.post.call_args.kwargs["json"]["operation_id"]
+    sync.process_job(Mock(), dict(job, operation_id=identity))
+    assert client.post.call_args.kwargs["json"]["operation_id"] == identity
+
+
+def test_completed_journal_rechecks_current_source_and_retires_previous_revisions(job, monkeypatch):
+    client = Mock()
+    client.get.return_value = response(status="completed")
+    monkeypatch.setattr(sync, "client", lambda: client)
+    sync.process_job(Mock(), job)
+    assert sync.journal_item.call_count == 2
+    sync.retire_journal_versions.assert_called_once()
+    assert sync.update.call_args.kwargs["status"] == "completed"
+    client.post.assert_not_called()
+
+
+def test_source_changed_during_extraction_is_cancelled_and_deleted(job, monkeypatch):
+    client = Mock()
+    client.get.return_value = response(status="completed")
+    client.delete.return_value = response()
+    monkeypatch.setattr(sync, "client", lambda: client)
+    sync.journal_item.side_effect = [{"content": "old"}, None]
+    sync.process_job(Mock(), job)
+    assert sync.update.call_args.kwargs["status"] == "obsolete"
+    assert len(client.delete.call_args_list) == 2
+    sync.retire_journal_versions.assert_not_called()
+
+
+def test_obsolete_source_does_not_retry_failed_operation(job, monkeypatch):
+    client = Mock()
+    client.delete.return_value = response(409)
+    monkeypatch.setattr(sync, "client", lambda: client)
+    sync.journal_item.return_value = None
+    sync.process_job(Mock(), dict(job, operation_id="old-operation"))
+    client.post.assert_not_called()
+    assert sync.update.call_args.kwargs["status"] == "obsolete"
+
+
+def test_async_failure_retries_native_identity_instead_of_creating_a_second_operation(
+    job, monkeypatch
+):
+    client = Mock()
+    client.get.return_value = response(status="failed")
+    client.post.return_value = response()
+    monkeypatch.setattr(sync, "client", lambda: client)
+    sync.process_job(Mock(), dict(job, operation_id="existing"))
+    assert client.post.call_args.args[0].endswith("/operations/existing/retry")
+    assert "operation_id" not in client.post.call_args.kwargs

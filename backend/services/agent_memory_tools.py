@@ -11,9 +11,11 @@ from services.agent_memory import STOP, read_memory, search_memory
 SEARCH_PROPERTIES = {
     "strategy": {
         "type": "string",
-        "enum": ["original", "journal_guided"],
+        "enum": ["original", "journal_guided", "semantic"],
         "description": (
-            "Start broad discovery with journal_guided. Journal hints guide a refined query "
+            "Use semantic for conceptually similar prior attempts, preserving original dates "
+            "and source references. Start broad discovery with journal_guided. Journal hints "
+            "guide a refined query "
             "using session_id as session and follow_up_as_of as as_of to search one session. "
             "Use original to search across authorized sessions and check for later evidence."
         ),

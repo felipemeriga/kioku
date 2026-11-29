@@ -2317,8 +2317,10 @@ def search_agent_history(
     """Recall previous agent work from originals within this key's authorized subtree.
 
     Use for 'have we tried this?', 'what did we work on this week?' or yesterday's
-    issues. Empty query browses reported daily activity; specific queries search
-    originals without embeddings. Add concise query reformulations in queries.
+    issues. Use strategy="semantic" for conceptually similar earlier attempts;
+    candidates are reauthorized and linked to Kioku originals. Empty query browses
+    reported daily activity; original strategy uses indexed lexical search.
+    Add concise query reformulations in queries.
     folder narrows to an authorized UUID or unambiguous name; omit for the full
     current scope, including multiple repositories. Preserve code identifiers;
     they are matched before broad conversational terms, with a flagged fallback

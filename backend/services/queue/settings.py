@@ -25,6 +25,7 @@ from services.agent_evidence_jobs import (  # noqa: E402
     agent_evidence_maintenance,
     initialize_evidence_maintenance,
 )
+from services.hindsight_sync import hindsight_maintenance  # noqa: E402
 from services.queue.tasks import (  # noqa: E402 — env must load before task imports
     embed_and_store_batch_task,
     embed_code_chunks_task,
@@ -77,11 +78,13 @@ class WorkerSettings:
         ingest_notion_page_task,
         notion_sync_task,
         agent_evidence_maintenance,
+        hindsight_maintenance,
     ]
     on_startup = _startup
     # Also reap every 5 minutes so a job that goes stale while the worker is up
     # (no restart, no new enqueue) still self-heals.
     cron_jobs = [
+        cron(hindsight_maintenance, second={15, 45}, run_at_startup=True, keep_result=0),
         cron(_reap_stale_jobs, minute=set(range(0, 60, 5)), run_at_startup=False),
         cron(
             agent_evidence_maintenance,

@@ -1,6 +1,6 @@
 export type HistoryFilters = {
   q: string;
-  mode: "words" | "phrase" | "regex";
+  mode: "words" | "phrase" | "regex" | "semantic";
   fields: "all" | "title";
   agent: string;
   session_id: string;
@@ -30,6 +30,30 @@ export type HistorySearchSession = {
   matches: { id: string; date: string; excerpt: string }[];
 };
 export type HistorySearchResponse = {
+  memory_search?: boolean;
+  journal_hints?: {
+    entry_id: string;
+    native_session_id: string;
+    session_id: string;
+    agent: string;
+    title: string;
+    summary_excerpt: string;
+    captured_at: string;
+  }[];
+  matches?: {
+    event_id: string;
+    folder_id: string;
+    session_id: string;
+    repository: string;
+    agent: string;
+    role: string;
+    recorded_at: string;
+    recorded_local: string;
+    excerpt: string;
+    requires_evidence_read?: boolean;
+    source_truncated?: boolean;
+  }[];
+  semantic_memory?: { status: string; scope_limited?: boolean };
   sessions: HistorySearchSession[];
   total_sessions: number;
   total_entries: number;
@@ -38,19 +62,21 @@ export type HistorySearchResponse = {
 };
 
 export function validateHistoryFilters(
-  filters: HistoryFilters
+  filters: HistoryFilters,
 ): Partial<Record<keyof HistoryFilters, string>> {
   const errors: Partial<Record<keyof HistoryFilters, string>> = {};
   if (
     typeof filters.q !== "string" ||
     filters.q.length > 160 ||
     Array.from(filters.q).some(
-      (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127
+      (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127,
     )
   )
     errors.q = "Use up to 160 characters without control characters.";
-  if (!["words", "phrase", "regex"].includes(filters.mode))
+  if (!["words", "phrase", "regex", "semantic"].includes(filters.mode))
     errors.mode = "Choose all words, exact phrase, or regex.";
+  if (filters.mode === "semantic" && !filters.q.trim())
+    errors.q = "Enter a question to search related work.";
   if (!["all", "title"].includes(filters.fields))
     errors.fields = "Choose all journal content or titles only.";
   if (!["", "codex", "claude_code"].includes(filters.agent))
