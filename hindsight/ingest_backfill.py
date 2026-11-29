@@ -23,7 +23,7 @@ def import_requests(paths, kind, batch_size=512):
             for line in source:
                 items.append(json.loads(line))
                 if kind == "original" and len(items) == batch_size:
-                    doc_id = base_id + "-p" + str(part)
+                    doc_id = base_id + "-b" + str(batch_size) + "-p" + str(part)
                     yield (
                         sha,
                         doc_id,
@@ -32,11 +32,17 @@ def import_requests(paths, kind, batch_size=512):
                     part += 1
                     items = []
             if items:
-                doc_id = base_id if kind == "journal" else base_id + "-p" + str(part)
+                doc_id = (
+                    base_id
+                    if kind == "journal"
+                    else base_id + "-b" + str(batch_size) + "-p" + str(part)
+                )
                 yield sha, doc_id, [dict(item, document_id=doc_id) for item in items]
 
 
-def ingest(root, kind, limit=None):
+def ingest(root, kind, limit=None, batch_size=2048):
+    if batch_size < 1:
+        raise ValueError("Batch size must be positive")
     bank = "c360-lead" if kind == "journal" else "c360-lead-originals"
     db = sqlite3.connect(root / (kind + "-import.sqlite"))
     db.execute(
@@ -58,7 +64,8 @@ def ingest(root, kind, limit=None):
             "name": bank,
             "retain_extraction_mode": "concise" if kind == "journal" else "chunks",
             "retain_chunk_size": 12000 if kind == "journal" else 24000,
-            "enable_observations": kind == "journal",
+            "enable_observations": False,  # Restore journal consolidation after bulk admission.
+            "retain_chunk_batch_size": 100 if kind == "journal" else 512,
             "retain_mission": mission,
             "reflect_mission": mission,
         }
@@ -68,9 +75,14 @@ def ingest(root, kind, limit=None):
         total = (
             len(paths)
             if kind == "journal"
-            else sum((sum(1 for _ in path.open()) + 511) // 512 for path in paths)
+            else sum(
+                (sum(1 for _ in path.open()) + batch_size - 1) // batch_size
+                for path in paths
+            )
         )
-        for number, (sha, doc_id, items) in enumerate(import_requests(paths, kind), 1):
+        for number, (sha, doc_id, items) in enumerate(
+            import_requests(paths, kind, batch_size=batch_size), 1
+        ):
             if limit is not None and number > limit:
                 break
             op_id = str(uuid5(NAMESPACE_URL, bank + "/" + doc_id))
@@ -223,5 +235,6 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     parser.add_argument("kind", choices=["journal", "original"])
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--batch-size", type=int, default=2048)
     args = parser.parse_args()
-    ingest(args.directory, args.kind, args.limit)
+    ingest(args.directory, args.kind, args.limit, args.batch_size)
