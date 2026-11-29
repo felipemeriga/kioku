@@ -1,6 +1,6 @@
 # Hindsight pilot and complete source backfills
 
-This isolated service uses Hindsight 1.3.0, the existing Supabase project in a separate `hindsight` schema, and Kioku's scoped Tsukai subscription bridge. It does not change the production chat/MCP retrieval path. Originals remain authoritative in Kioku Storage and its existing evidence viewer.
+This isolated service uses Hindsight 1.3.0, the existing Supabase project in a separate `hindsight` schema, and Kioku's scoped Tsukai subscription bridge. When enabled, source-grounded semantic recall is shared by chat, MCP and repository History; document/code RAG and dated activity browsing retain their existing paths. Originals remain authoritative in Kioku Storage and its existing evidence viewer.
 
 ## Source contract
 
@@ -33,3 +33,13 @@ Run the focused local tests with `PYTHONPATH=backend:hindsight pytest hindsight/
 `KiokuMemoryClient` enforces requested event windows and source knowledge cutoffs after native recall. Hindsight's native temporal window ranks candidates and is not itself a hard cutoff. Journals use the availability time of the retained version; original records use their recorded timestamps. Unknown provenance, observations and unfiltered expansions fail closed under a historical source cutoff. Empty filtered candidates do not establish that an approach was never attempted.
 
 Browser validation must follow a retained original's `evidence_url` in an authenticated isolated Chrome and wait for the actual source window, not merely the viewer shell. A working viewer does not prove the pilot is wired into production chat.
+
+## Kioku integration and continuous updates
+
+Set `HINDSIGHT_URL` and `HINDSIGHT_API_KEY` on backend, MCP and worker. Optional `HINDSIGHT_FOLDER_BANKS` maps an existing repository to imported banks; new repositories receive owner/folder UUID bank names. The backend subscription bridge validates actual repository ownership. Its token and bank grants are separate from public MCP credentials.
+
+Apply `supabase/migrations/20261128235900_hindsight_source_outbox.sql` before enabling the worker. New journal revisions and indexed original segments enqueue durable source jobs. The existing worker admits bounded batches, resumes stable operation identities, retires superseded journals and purges deleted sources. Run `backend/tests/hindsight/source_outbox.sql` manually to exercise the PostgreSQL lifecycle inside a rollback transaction. Register imported source checkpoints only after native acknowledgments; admission alone is not completion.
+
+Repository History offers **Meaning** search; Status displays the canonical source inventory and a **Sync memory** action. MCP uses `search_agent_history(strategy="semantic")` and expands its signed references through `read_agent_evidence`. Native candidates never override current owner, hash, parser revision, character range or timestamp checks. Journal reports remain attributed hints. Historical `as_of` queries search originals instead of revisable journal summaries. Fanout is bounded to two indexed repositories and explicitly reports incomplete coverage; narrow the repository for specific questions.
+
+Derived observations are excluded from product recall by default. The optional provenance-only observation path is gated by `HINDSIGHT_INCLUDE_OBSERVATIONS=true`; it expands source facts and never quotes a generated observation as original evidence. Source facts still use Hindsight's semantic, keyword, entity graph and temporal retrieval paths.
