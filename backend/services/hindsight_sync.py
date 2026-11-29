@@ -357,6 +357,9 @@ def process_job(sb, job):
         + "-b2048-p"
         + str(index)
     )
+    # Persist the locator before the write so concurrent deletion can queue its purge.
+    documents = list(dict.fromkeys([*job["document_ids"], document]))
+    update(sb, job, document_ids=documents)
     # This bounded write has an exact source hash and can be replayed after a lost response.
     response = c.post(
         path + "/memories",
@@ -378,7 +381,6 @@ def process_job(sb, job):
         .data
         or []
     )
-    documents = list(dict.fromkeys([*job["document_ids"], document]))
     if not live:
         obsolete(c, path, sb, dict(job, document_ids=documents))
         return
@@ -418,9 +420,16 @@ def maintain():
                 response = client().delete(path)
                 if response.status_code != 404:
                     response.raise_for_status()
-                sb.table("hindsight_purge_jobs").update(
-                    {"completed_at": datetime.now(timezone.utc).isoformat(), "error_code": None}
-                ).eq("resource_key", purge["resource_key"]).execute()
+                # Re-delete throughout the bounded in-flight write grace period.
+                # Access is already denied immediately by canonical source checks.
+                now = datetime.now(timezone.utc)
+                requested = datetime.fromisoformat(purge["requested_at"].replace("Z", "+00:00"))
+                values = {"error_code": None}
+                if now - requested >= timedelta(minutes=10):
+                    values["completed_at"] = now.isoformat()
+                sb.table("hindsight_purge_jobs").update(values).eq(
+                    "resource_key", purge["resource_key"]
+                ).execute()
             except Exception as exc:
                 sb.table("hindsight_purge_jobs").update({"error_code": type(exc).__name__}).eq(
                     "resource_key", purge["resource_key"]
