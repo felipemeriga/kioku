@@ -6,6 +6,11 @@ services:
     container_name: kioku-hindsight
     restart: unless-stopped
     env_file: ${HINDSIGHT_ENV_FILE:?private Hindsight configuration required}
+    environment:
+      HINDSIGHT_API_EMBEDDINGS_QUERY_PREFIX: "query: "
+      HINDSIGHT_API_EMBEDDINGS_PASSAGE_PREFIX: "passage: "
+      HINDSIGHT_API_EMBEDDINGS_ONNX_QUERY_PREFIX: "query: "
+      HINDSIGHT_API_EMBEDDINGS_ONNX_PASSAGE_PREFIX: "passage: "
     volumes:
       - ${HINDSIGHT_MODELS_PATH:?persistent model cache required}:/root/.cache/huggingface
       - ${TSUKAI_DATABASE_CA_PATH:?Supabase CA required}:/etc/kioku/supabase-ca.crt:ro
