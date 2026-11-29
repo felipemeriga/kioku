@@ -6,6 +6,9 @@ services:
     container_name: kioku-mcp
     restart: unless-stopped
     environment:
+      - HINDSIGHT_URL=${HINDSIGHT_URL:-}
+      - HINDSIGHT_API_KEY=${HINDSIGHT_API_KEY:-}
+      - HINDSIGHT_FOLDER_BANKS=${HINDSIGHT_FOLDER_BANKS:-}
       - VOYAGE_API_KEY=${KIOKU_VOYAGE_API_KEY}
       - SUPABASE_URL=${KIOKU_SUPABASE_URL}
       - SUPABASE_SERVICE_KEY=${KIOKU_SUPABASE_SERVICE_KEY}

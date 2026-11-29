@@ -248,7 +248,20 @@ def read_status(folder_id: str, user_id: str = Depends(get_current_user)):
         sb.table("repo_freshness").select("*").eq("folder_id", folder_id).limit(1).execute()
     ).data or []
     fresh = freshness[0] if freshness else None
-    return _index_status(sb, folder_id, user_id, fresh, latest)
+    result = _index_status(sb, folder_id, user_id, fresh, latest)
+    from services.hindsight_memory import configured
+
+    if configured():
+        try:
+            memory = (
+                sb.rpc("hindsight_folder_status", {"p_user_id": user_id, "p_folder_id": folder_id})
+                .execute()
+                .data
+            )
+            result["memory_index"] = {"enabled": True, **memory}
+        except Exception:
+            result["memory_index"] = {"enabled": True, "status": "unavailable"}
+    return result
 
 
 @router.get("/{folder_id}/documentation")

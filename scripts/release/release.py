@@ -8,7 +8,7 @@ import re
 import subprocess
 from pathlib import Path
 
-PACKAGES = ("backend", "mcp", "frontend", "mihari", "cli", "tsukai")
+PACKAGES = ("backend", "mcp", "frontend", "mihari", "cli", "tsukai", "hindsight")
 DIGEST = re.compile(r"sha256:[0-9a-f]{64}\Z")
 LEVELS = {"patch": 0, "minor": 1, "major": 2}
 
@@ -34,6 +34,8 @@ def affected(paths):
             result.update(("backend", "mcp"))
         if path.startswith("tsukai/"):
             result.add("tsukai")
+        if path.startswith("hindsight/"):
+            result.add("hindsight")
         if path.startswith("frontend/"):
             result.add("frontend")
         if path.startswith(("cli/",)) or path == ".github/workflows/cli-native.yml":
@@ -215,7 +217,7 @@ def prepare(root, source):
         name = cloud_dir if package == "mihari" else package
         context = (
             "."
-            if package == "mihari"
+            if package in ("mihari", "hindsight")
             else ("backend" if package in ("backend", "mcp") else package)
         )
         images.append(
@@ -224,7 +226,9 @@ def prepare(root, source):
                 "version": versions[package],
                 "image": f"felipemeriga1/kioku-{name}",
                 "context": context,
-                "dockerfile": f"{cloud_dir}/Dockerfile"
+                "dockerfile": "hindsight/Dockerfile"
+                if package == "hindsight"
+                else f"{cloud_dir}/Dockerfile"
                 if package == "mihari"
                 else f"{context}/Dockerfile" + (".mcp" if package == "mcp" else ""),
                 "tag": f"{versions[package]}-{source[:12]}",

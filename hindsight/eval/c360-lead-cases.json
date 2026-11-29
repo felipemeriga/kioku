@@ -1,0 +1,13 @@
+[
+ {"id":"dst-investigation","query":"Have we investigated daylight saving time risks in SES on-prem scheduling and the MDR camera watcher?","days":["2026-10-30"],"terms":[["DST","daylight"],["month","watcher"]]},
+ {"id":"mongo-latency","query":"Have we measured ingestion delay through MongoDB acknowledgement? What did that replay actually establish?","days":["2026-11-05"],"terms":[["1.54"],["117.27","4.07"]]},
+ {"id":"nba-final-before","query":"Why did NBA ingestion cancel itself when the scoreboard reached Final, and who should own shutdown?","days":["2026-11-09"],"terms":[["Final"],["cancel","shutdown"]]},
+ {"id":"invalid-clock","query":"What changed when NBA scoreboard clock values were invalid?","days":["2026-11-10"],"terms":[["clock"],["None"]]},
+ {"id":"alloy-smoke","query":"Did we ever test sending an Alloy OTLP smoke log into Grafana Loki?","days":["2026-11-10"],"terms":[["Alloy","OTLP"],["Loki"]]},
+ {"id":"consumer-groups","query":"Have we tried stable consumer-group IDs for NBA live ingestion while keeping replay IDs random?","days":["2026-11-13"],"terms":[["consumer"],["replay","random"]]},
+ {"id":"gap-detection","query":"How did we validate the five-second NHL ball or puck tracking-gap detector?","days":["2026-11-13"],"terms":[["gap","puck"],["five","5","six"]]},
+ {"id":"shutdown-errors","query":"Why did NBA live stream discovery failed and OTLP export errors appear during SIGTERM shutdown with no active games?","days":["2026-11-16"],"terms":[["SIGTERM","shutdown"],["discovery","OTLP"]]},
+ {"id":"otlp-route","query":"Have we investigated No route to host os error 113 from the ingester OTLP gRPC exporter?","days":["2026-11-19"],"terms":[["OTLP","export"],["Alloy","route"]]},
+ {"id":"compact-metrics","query":"What was the status of the compact player metrics work in PR 517 and the 49 documented fields? Was real playback verified?","days":["2026-11-25"],"terms":[["517"],["49","playback"]]},
+ {"id":"openbot-delegation","query":"Have we already set up OpenBot on Ubuntu so local Codex or Claude Code sessions can delegate tasks and wait for the result?","days":["2026-11-25"],"terms":[["OpenBot"],["delegat","openbot-task"]]}
+]

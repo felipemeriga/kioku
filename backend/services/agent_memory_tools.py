@@ -11,9 +11,11 @@ from services.agent_memory import STOP, read_memory, search_memory
 SEARCH_PROPERTIES = {
     "strategy": {
         "type": "string",
-        "enum": ["original", "journal_guided"],
+        "enum": ["original", "journal_guided", "semantic"],
         "description": (
-            "Start broad discovery with journal_guided. Journal hints guide a refined query "
+            "Use semantic for conceptually similar prior attempts, preserving original dates "
+            "and source references. Start broad discovery with journal_guided. Journal hints "
+            "guide a refined query "
             "using session_id as session and follow_up_as_of as as_of to search one session. "
             "Use original to search across authorized sessions and check for later evidence."
         ),
@@ -90,7 +92,8 @@ DEFINITIONS = [
             "timezone and pass explicit dates. For as-of knowledge use as_of, which"
             " excludes later original records and omits revisable journal "
             "summaries. Read original evidence before treating reports as proof. "
-            "Try journal_guided for broad topic discovery and original for cross-session checks. "
+            "Use semantic for conceptually similar attempts, journal_guided for daily reports, "
+            "and original for exact cross-session checks. "
             "Check coverage/has_more; do not infer nothing happened from "
             "empty/incomplete results."
         ),
@@ -252,6 +255,33 @@ def execute_memory_tool(
             number = citations.register(source) if citations else None
             if number is not None:
                 row["citation"] = f"[{number}]"
+        for hint in result.get("journal_hints", []):
+            if not hint.get("entry_id") or not hint.get("folder_id"):
+                continue
+            fid = hint["folder_id"]
+            repo = hint.get("repository") or repositories.get(fid, fid)
+            label = (
+                f"Agent journal / {repo} / {hint['captured_at'][:10]} / "
+                f"reported work [{hint['entry_id']}]"
+            )
+            source = {
+                "source_type": "document",
+                "content": hint["summary_excerpt"],
+                "created_at": hint["captured_at"],
+                "metadata": {
+                    "source_filename": label,
+                    "source_id": hint["entry_id"],
+                    "folder_id": fid,
+                    "revision_id": hint.get("source_sha256"),
+                },
+            }
+            number = citations.register(source) if citations else None
+            if number is not None:
+                hint["citation"] = f"[{number}]"
+            if debug_retrieval is not None:
+                debug_retrieval.append(
+                    {"source": label, "source_type": "document", "content": hint["summary_excerpt"]}
+                )
         for row in (result.get("activity") or {}).get("days", []):
             fid = row["folder_id"]
             repo = repositories.get(fid, fid)

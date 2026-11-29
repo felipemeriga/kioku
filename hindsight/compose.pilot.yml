@@ -1,0 +1,52 @@
+# Run from the repository root with private env files outside the checkout.
+# No public ingress. Replace the pilot bridge with the backend route after release.
+services:
+  bridge:
+    build:
+      context: ..
+      dockerfile: hindsight/Dockerfile.bridge
+      args:
+        BACKEND_IMAGE: ${BACKEND_IMAGE:?immutable backend image required}
+    container_name: kioku-hindsight-bridge
+    env_file:
+      - ${BACKEND_ENV_FILE:?backend subscription and Supabase configuration required}
+      - ${BRIDGE_ENV_FILE:?private bank scopes and bridge token required}
+    networks: [kioku]
+    restart: unless-stopped
+    volumes:
+      - ${EMBEDDING_CACHE_DIR:?private embedding cache directory required}:/embedding-cache
+      - models:/root/.cache/huggingface:ro
+    mem_limit: 3g
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+  hindsight:
+    build:
+      context: ..
+      dockerfile: hindsight/Dockerfile
+    container_name: kioku-hindsight
+    hostname: kioku-hindsight
+    env_file: ${HINDSIGHT_ENV_FILE:?private Hindsight configuration required}
+    environment:
+      HINDSIGHT_API_EMBEDDINGS_QUERY_PREFIX: "query: "
+      HINDSIGHT_API_EMBEDDINGS_PASSAGE_PREFIX: "passage: "
+    networks: [kioku]
+    ports: ["127.0.0.1:8888:8888"]
+    volumes:
+      - models:/root/.cache/huggingface
+      - ${SUPABASE_CA_FILE:?Supabase CA required}:/etc/kioku/supabase-ca.crt:ro
+    restart: unless-stopped
+    mem_limit: 3g
+    cpus: 2
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/health/ready', timeout=8).close()"]
+      interval: 30s
+      timeout: 10s
+      start_period: 180s
+      retries: 3
+networks:
+  kioku:
+    external: true
+volumes:
+  models:

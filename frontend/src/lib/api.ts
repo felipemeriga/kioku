@@ -969,6 +969,16 @@ export async function listNotionPages(
 // ── Mihari status + refresh ─────────────────────────────────────────────────
 
 export interface FolderStatus {
+  memory_index?: {
+    enabled: boolean;
+    status?: string;
+    expected_sources?: number;
+    completed_sources?: number;
+    pending_sources?: number;
+    failed_sources?: number;
+    unqueued_sources?: number;
+    last_synced_at?: string | null;
+  };
   git_updates_at: string | null;
   head_sha: string | null;
   graph_at: string | null;

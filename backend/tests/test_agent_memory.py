@@ -1495,3 +1495,40 @@ def test_cached_preview_defers_deep_span_without_changing_rank_or_reference(monk
         cached = search_memory(sb, OWNER, [FOLDER], evidence_mode="cached_preview", **arguments)
     assert cached["matches"][0]["excerpt"] == expected
     assert "requires_evidence_read" not in cached["matches"][0]
+
+
+def test_semantic_journal_hints_have_report_citations_without_fabricated_original_links():
+    from services.agent_memory_tools import execute_memory_tool
+    from services.citations import CitationRegistry
+
+    citations = CitationRegistry()
+    result = {
+        "status": "ok",
+        "scope": [{"id": FOLDER, "name": "repo"}],
+        "matches": [],
+        "journal_hints": [
+            {
+                "folder_id": FOLDER,
+                "entry_id": "entry",
+                "source_sha256": "b" * 64,
+                "captured_at": "2026-11-05T12:00:00Z",
+                "summary_excerpt": "Reported replay test",
+            }
+        ],
+    }
+    with patch("services.agent_memory_tools.search_memory", return_value=result):
+        out = json.loads(
+            execute_memory_tool(
+                Database(),
+                "search_agent_history",
+                {"query": "similar earlier test", "strategy": "semantic"},
+                OWNER,
+                [FOLDER],
+                citations=citations,
+            )
+        )
+    assert out["journal_hints"][0]["citation"] == "[1]"
+    entry = citations.entries()[0]
+    assert entry["source"].startswith("Agent journal /") and "reported work" in entry["source"]
+    assert entry["url"] is None
+    assert entry["excerpt"] == "Reported replay test"

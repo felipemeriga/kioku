@@ -17,7 +17,7 @@ import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import { messageFromError } from "./ToastProvider";
 import { brand, fonts } from "../theme";
-import { getFolderStatus, refreshFolder } from "../lib/api";
+import { apiFetch, getFolderStatus, refreshFolder } from "../lib/api";
 import { refreshState } from "../lib/refreshState";
 
 function timeAgo(iso: string | null): string {
@@ -43,6 +43,7 @@ function indexGlyph(at: string | null): { glyph: string; color: string } {
 
 export default function StatusPanel({ folderId }: { folderId: string }) {
   const [note, setNote] = useState<string>("");
+  const [syncingMemory, setSyncingMemory] = useState(false);
   const [requestError, setRequestError] = useState(false);
   const [now, setNow] = useState(Date.now);
   // Optimistic flag for the brief moment between the click and the refetch that
@@ -81,14 +82,14 @@ export default function StatusPanel({ folderId }: { folderId: string }) {
 
   // Poll until Mihari records completion (or the job times out).
   useEffect(() => {
-    if (!anyRunning) return;
+    if (!anyRunning && !status?.memory_index?.pending_sources) return;
     const id = setInterval(() => {
       // A clock tick must rerender even when polling returns identical data.
       setNow(Date.now());
       void refetch();
     }, 5000);
     return () => clearInterval(id);
-  }, [anyRunning, refetch]);
+  }, [anyRunning, refetch, status?.memory_index?.pending_sources]);
 
   const latestState =
     (status?.index_refresh_started_at ?? "") >
@@ -422,6 +423,60 @@ export default function StatusPanel({ folderId }: { folderId: string }) {
               </Box>
             );
           })}
+          {status?.memory_index?.enabled && (
+            <Box
+              className="status-row"
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: 2,
+                px: 3,
+                py: 2.5,
+              }}
+            >
+              <HistoryOutlinedIcon
+                sx={{ color: brand.cyan, fontSize: 22, flexShrink: 0 }}
+              />
+              <Box sx={{ minWidth: 0, flex: 1 }}>
+                <Typography sx={{ fontSize: 16, fontWeight: 500 }}>
+                  Agent memory
+                </Typography>
+                <Typography sx={{ color: brand.muted, fontSize: 14, mt: 0.5 }}>
+                  {status.memory_index.status === "unavailable"
+                    ? "Index status is temporarily unavailable."
+                    : `${status.memory_index.completed_sources ?? 0} of ${status.memory_index.expected_sources ?? 0} archived sources indexed`}
+                  {!!status.memory_index.failed_sources &&
+                    ` · ${status.memory_index.failed_sources} waiting for retry`}
+                  {!!status.memory_index.pending_sources && " · Syncing"}
+                </Typography>
+              </Box>
+              <Button
+                disabled={syncingMemory}
+                onClick={async () => {
+                  setSyncingMemory(true);
+                  setRequestError(false);
+                  try {
+                    await apiFetch(
+                      `/api/folders/${encodeURIComponent(folderId)}/memory-sync`,
+                      { method: "POST" },
+                    );
+                    setNote(
+                      "Agent memory sync queued. Originals remain available while indexing.",
+                    );
+                    await refetch();
+                  } catch (error) {
+                    setRequestError(true);
+                    setNote(messageFromError(error));
+                  } finally {
+                    setSyncingMemory(false);
+                  }
+                }}
+              >
+                {syncingMemory ? "Queueing…" : "Sync memory"}
+              </Button>
+            </Box>
+          )}
         </Box>
       </Box>
     </Box>

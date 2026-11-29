@@ -1,0 +1,31 @@
+# Private derived memory service. Source evidence remains owned by Kioku.
+services:
+  hindsight:
+    image: felipemeriga1/kioku-hindsight:latest
+    pull_policy: always
+    container_name: kioku-hindsight
+    restart: unless-stopped
+    env_file: ${HINDSIGHT_ENV_FILE:?private Hindsight configuration required}
+    environment:
+      HINDSIGHT_API_EMBEDDINGS_QUERY_PREFIX: "query: "
+      HINDSIGHT_API_EMBEDDINGS_PASSAGE_PREFIX: "passage: "
+      HINDSIGHT_API_EMBEDDINGS_ONNX_QUERY_PREFIX: "query: "
+      HINDSIGHT_API_EMBEDDINGS_ONNX_PASSAGE_PREFIX: "passage: "
+    volumes:
+      - ${HINDSIGHT_MODELS_PATH:?persistent model cache required}:/root/.cache/huggingface
+      - ${TSUKAI_DATABASE_CA_PATH:?Supabase CA required}:/etc/kioku/supabase-ca.crt:ro
+    networks: [kioku]
+    mem_limit: 4g
+    cpus: 2
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8888/health/ready', timeout=8).close()"]
+      interval: 30s
+      timeout: 10s
+      start_period: 180s
+      retries: 3
+networks:
+  kioku:
+    external: true
+    name: kioku

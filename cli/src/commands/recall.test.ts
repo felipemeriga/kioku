@@ -28,7 +28,7 @@ test("weekly recall sends explicit dates, timezone, scope and pagination unchang
       order: "latest",
       offset: 10,
       limit: 20,
-    }
+    },
   );
 });
 
@@ -36,7 +36,7 @@ test("empty query browses activity and invalid filters fail before requests", ()
   assert.equal(historyArguments("", {}).query, "");
   assert.throws(() => historyArguments("", { from: "2026-02-30" }));
   assert.throws(() =>
-    historyArguments("", { from: "2026-11-22", through: "2026-11-16" })
+    historyArguments("", { from: "2026-11-22", through: "2026-11-16" }),
   );
   assert.throws(() => historyArguments("", { timezone: "Invalid/Zone" }));
   assert.throws(() => historyArguments("", { order: "oldest" }));
@@ -58,7 +58,9 @@ test("journal-guided history sends opt-in strategy and the selected page bounds"
   assert.equal(args.as_of, asOf);
   assert.equal(args.offset, 10);
   assert.equal(historyArguments("memory relay", {}).strategy, undefined);
-  assert.throws(() => historyArguments("memory relay", { strategy: "unknown" }));
+  assert.throws(() =>
+    historyArguments("memory relay", { strategy: "unknown" }),
+  );
 });
 
 test("recall retains references, pending-index warning and next page", () => {
@@ -73,7 +75,7 @@ test("recall retains references, pending-index warning and next page", () => {
     decodeRecallResult({
       content: [{ type: "text", text: JSON.stringify(data) }],
     }),
-    data
+    data,
   );
   assert.throws(
     () =>
@@ -85,7 +87,7 @@ test("recall retains references, pending-index warning and next page", () => {
           },
         ],
       }),
-    /evidence_query_timeout/
+    /evidence_query_timeout/,
   );
   assert.throws(
     () =>
@@ -93,7 +95,7 @@ test("recall retains references, pending-index warning and next page", () => {
         isError: true,
         content: [{ type: "text", text: "private diagnostic" }],
       }),
-    /MCP tool failed/
+    /MCP tool failed/,
   );
   assert.throws(() => decodeRecallResult({ content: [] }));
 });
@@ -102,10 +104,12 @@ test("cached-preview history is opt-in and preserves reference-only matches", ()
   assert.equal(
     historyArguments("memory relay", { evidenceMode: "cached-preview" })
       .evidence_mode,
-    "cached_preview"
+    "cached_preview",
   );
   assert.equal(historyArguments("memory relay", {}).evidence_mode, undefined);
-  assert.throws(() => historyArguments("memory relay", { evidenceMode: "unknown" }));
+  assert.throws(() =>
+    historyArguments("memory relay", { evidenceMode: "unknown" }),
+  );
 });
 
 test("nested directories find nearest scope and never skip invalid explicit config", () => {
@@ -122,7 +126,7 @@ test("nested directories find nearest scope and never skip invalid explicit conf
             headers: { Authorization: "Bearer rag_synthetic" },
           },
         },
-      })
+      }),
     );
     assert.equal(findRecallBinding(child).key, "rag_synthetic");
     writeFileSync(join(child, ".mcp.json"), "{}");
@@ -130,4 +134,11 @@ test("nested directories find nearest scope and never skip invalid explicit conf
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("semantic history uses the shared source-grounded memory strategy", () => {
+  assert.equal(
+    historyArguments("have we tried this?", { strategy: "semantic" }).strategy,
+    "semantic",
+  );
 });

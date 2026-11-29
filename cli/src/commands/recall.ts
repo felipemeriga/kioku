@@ -18,13 +18,13 @@ export function integerOption(
   value: string | undefined,
   fallback: number,
   min: number,
-  max: number
+  max: number,
 ): number {
   if (value === undefined) return fallback;
   const n = Number(value);
   if (!/^\d+$/.test(value) || !Number.isSafeInteger(n) || n < min || n > max) {
     throw new Error(
-      `Expected an integer between ${min} and ${max}, received '${value}'.`
+      `Expected an integer between ${min} and ${max}, received '${value}'.`,
     );
   }
   return n;
@@ -32,7 +32,7 @@ export function integerOption(
 
 export function historyArguments(
   query: string,
-  opts: HistoryOptions
+  opts: HistoryOptions,
 ): Record<string, unknown> {
   const timezone =
     opts.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -53,8 +53,11 @@ export function historyArguments(
   if (!["chronological", "latest", "relevance"].includes(order))
     throw new Error("Order must be chronological, latest or relevance.");
   const strategy = opts.strategy;
-  if (strategy !== undefined && !["original", "journal-guided"].includes(strategy)) {
-    throw new Error("Strategy must be original or journal-guided.");
+  if (
+    strategy !== undefined &&
+    !["original", "journal-guided", "semantic"].includes(strategy)
+  ) {
+    throw new Error("Strategy must be original, journal-guided or semantic.");
   }
   const evidenceMode = opts.evidenceMode;
   if (
@@ -78,29 +81,29 @@ export function historyArguments(
       order,
       limit: integerOption(opts.limit, 10, 1, 50),
       offset: integerOption(opts.offset, 0, 0, 1000000),
-    }).filter(([, value]) => value !== undefined)
+    }).filter(([, value]) => value !== undefined),
   );
 }
 
 export async function history(
   query: string,
-  opts: HistoryOptions
+  opts: HistoryOptions,
 ): Promise<void> {
   console.log(
     JSON.stringify(
       await callRecallTool(
         "search_agent_history",
-        historyArguments(query, opts)
+        historyArguments(query, opts),
       ),
       null,
-      2
-    )
+      2,
+    ),
   );
 }
 
 export async function evidence(
   reference: string,
-  opts: { before?: string; after?: string; chars?: string }
+  opts: { before?: string; after?: string; chars?: string },
 ): Promise<void> {
   console.log(
     JSON.stringify(
@@ -111,14 +114,14 @@ export async function evidence(
         char_limit: integerOption(opts.chars, 8000, 1000, 16000),
       }),
       null,
-      2
-    )
+      2,
+    ),
   );
 }
 
 export async function codeSearch(
   query: string,
-  opts: { folder?: string; language?: string; limit?: string }
+  opts: { folder?: string; language?: string; limit?: string },
 ): Promise<void> {
   console.log(
     JSON.stringify(
@@ -129,7 +132,7 @@ export async function codeSearch(
         top_k: integerOption(opts.limit, 8, 1, 30),
       }),
       null,
-      2
-    )
+      2,
+    ),
   );
 }

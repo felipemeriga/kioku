@@ -158,6 +158,43 @@ def history_search(
     sb = get_supabase_thread_safe()
     _repo(sb, folder_id, user_id)
     try:
+        if mode == "semantic":
+            from services.agent_memory import search_memory
+
+            if fields != "all" or offset:
+                raise ValueError("Meaning search requires all content and the first page")
+            if agent not in {None, "", "codex", "claude_code"}:
+                raise ValueError("Invalid agent")
+            result = search_memory(
+                sb,
+                user_id,
+                [folder_id],
+                query=q,
+                folder=folder_id,
+                from_date=date_from,
+                through_date=date_to,
+                tz=timezone,
+                session=session_id,
+                limit=min(limit, 50),
+                order="relevance",
+                strategy="semantic",
+                evidence_mode="cached_preview",
+            )
+            if agent:
+                result["matches"] = [
+                    row for row in result.get("matches", []) if row.get("agent") == agent
+                ]
+                result["journal_hints"] = [
+                    row for row in result.get("journal_hints", []) if row.get("agent") == agent
+                ]
+            return {
+                **result,
+                "memory_search": True,
+                "sessions": [],
+                "total_sessions": len({row["session_id"] for row in result.get("matches", [])}),
+                "total_entries": len(result.get("matches", [])),
+                "has_more": False,
+            }
         return search_history(
             sb,
             user_id,
@@ -201,3 +238,31 @@ def history_search_backfill(
         raise HTTPException(
             status_code=503, detail="Journal storage is temporarily unavailable"
         ) from exc
+
+
+@router.get("/{folder_id}/memory-status")
+def memory_status(folder_id: str, user_id: str = Depends(get_current_user)):
+    from services.hindsight_memory import configured
+
+    sb = get_supabase_thread_safe()
+    _repo(sb, folder_id, user_id)
+    if not configured():
+        return {"enabled": False}
+    result = (
+        sb.rpc("hindsight_folder_status", {"p_user_id": user_id, "p_folder_id": folder_id})
+        .execute()
+        .data
+    )
+    return {"enabled": True, **result}
+
+
+@router.post("/{folder_id}/memory-sync")
+def memory_sync(folder_id: str, user_id: str = Depends(get_current_user)):
+    from services.hindsight_memory import configured
+
+    sb = get_supabase_thread_safe()
+    _repo(sb, folder_id, user_id)
+    if not configured():
+        raise HTTPException(status_code=503, detail="Memory indexing is not configured")
+    sb.rpc("enqueue_hindsight_folder", {"p_user_id": user_id, "p_folder_id": folder_id}).execute()
+    return {"status": "queued"}
