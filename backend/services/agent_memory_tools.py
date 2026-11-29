@@ -92,7 +92,8 @@ DEFINITIONS = [
             "timezone and pass explicit dates. For as-of knowledge use as_of, which"
             " excludes later original records and omits revisable journal "
             "summaries. Read original evidence before treating reports as proof. "
-            "Try journal_guided for broad topic discovery and original for cross-session checks. "
+            "Use semantic for conceptually similar attempts, journal_guided for daily reports, "
+            "and original for exact cross-session checks. "
             "Check coverage/has_more; do not infer nothing happened from "
             "empty/incomplete results."
         ),
