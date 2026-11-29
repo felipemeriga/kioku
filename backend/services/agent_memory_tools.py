@@ -255,6 +255,33 @@ def execute_memory_tool(
             number = citations.register(source) if citations else None
             if number is not None:
                 row["citation"] = f"[{number}]"
+        for hint in result.get("journal_hints", []):
+            if not hint.get("entry_id") or not hint.get("folder_id"):
+                continue
+            fid = hint["folder_id"]
+            repo = hint.get("repository") or repositories.get(fid, fid)
+            label = (
+                f"Agent journal / {repo} / {hint['captured_at'][:10]} / "
+                f"reported work [{hint['entry_id']}]"
+            )
+            source = {
+                "source_type": "document",
+                "content": hint["summary_excerpt"],
+                "created_at": hint["captured_at"],
+                "metadata": {
+                    "source_filename": label,
+                    "source_id": hint["entry_id"],
+                    "folder_id": fid,
+                    "revision_id": hint.get("source_sha256"),
+                },
+            }
+            number = citations.register(source) if citations else None
+            if number is not None:
+                hint["citation"] = f"[{number}]"
+            if debug_retrieval is not None:
+                debug_retrieval.append(
+                    {"source": label, "source_type": "document", "content": hint["summary_excerpt"]}
+                )
         for row in (result.get("activity") or {}).get("days", []):
             fid = row["folder_id"]
             repo = repositories.get(fid, fid)

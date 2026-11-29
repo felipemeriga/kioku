@@ -363,6 +363,7 @@ def discover(sb, user_id, scope, query, after, before, tz, *, as_of=None, sessio
             hints.append(
                 {
                     "source_kind": "journal_report",
+                    "source_sha256": meta["source_sha256"],
                     "folder_id": fid,
                     "repository": scope[fid],
                     "session_id": archive[0]["id"] if len(archive) == 1 else entry["session_id"],
