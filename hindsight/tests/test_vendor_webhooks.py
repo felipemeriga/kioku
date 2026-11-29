@@ -138,3 +138,39 @@ def test_original_timestamps_are_not_shifted_past_cutoff(tmp_path):
     namespace["_add_temporal_offsets"](facts, [])
     assert facts[1].mentioned_at == cutoff
     assert facts[2].mentioned_at == cutoff + timedelta(seconds=0.02)
+
+
+def test_multiple_original_sources_fall_back_before_lossy_delta(tmp_path):
+    from pathlib import Path
+    import inspect
+    from patch_vendor import patch_original_delta
+    from hindsight_api.engine.retain import orchestrator
+
+    fixture = tmp_path / "orchestrator.py"
+    fixture.write_text(Path(orchestrator.__file__).read_text())
+    patch_original_delta(fixture)
+    patch_original_delta(fixture)
+    source = fixture.read_text()
+    start = source.index("async def _try_delta_retain(")
+    end = source.index("\nasync def ", start + 1)
+    namespace = {}
+    exec(
+        compile(
+            "from __future__ import annotations\n" + source[start:end],
+            str(fixture),
+            "exec",
+        ),
+        namespace,
+    )
+    fn = namespace["_try_delta_retain"]
+    args = {
+        name: None
+        for name, p in inspect.signature(fn).parameters.items()
+        if p.default is inspect.Parameter.empty
+    }
+    args["contents"] = [
+        SimpleNamespace(metadata={"source_kind": "original", "source_event_id": "a"}),
+        SimpleNamespace(metadata={"source_kind": "original", "source_event_id": "b"}),
+    ]
+    # No pool/provider exists: the provenance guard must return before any DB work.
+    assert asyncio.run(fn(**args)) is None
