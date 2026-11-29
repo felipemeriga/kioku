@@ -468,27 +468,6 @@ def discover_journal_hints(sb, scope, arguments, query, as_of):
         ),
     }
 
-    from services.hindsight_memory import configured, discover
-
-    if configured():
-        try:
-            semantic = discover(
-                sb,
-                arguments["p_user_id"],
-                scope,
-                query,
-                arguments["p_after"],
-                arguments["p_before"],
-                arguments["p_timezone"],
-                as_of=as_of,
-                limit=arguments["p_limit"],
-            )
-            result["matches"] = semantic["matches"]
-            result["semantic_memory"] = semantic["semantic_memory"]
-            result["originals_searched"] = bool(semantic["matches"])
-        except Exception:
-            # A derived service must never take the original history path down.
-            result["semantic_memory"] = {"status": "unavailable", "coverage_complete": False}
     return result
 
 
@@ -509,9 +488,12 @@ def search_memory(
     queries=None,
     projection="discovery",
     strategy="original",
+    memory_sources="all",
     evidence_mode="hydrate",
 ):
     query = text(query, 2000, "query")
+    if memory_sources not in ("all", "journals", "originals"):
+        invalid("invalid_memory_sources")
     if strategy not in ("original", "journal_guided", "semantic"):
         invalid("invalid_memory_strategy")
     if strategy == "journal_guided" and projection != "discovery":
@@ -580,29 +562,60 @@ def search_memory(
         from services.hindsight_memory import discover
 
         semantic = discover(
-            sb, user_id, scope, query, after, before, tz, as_of=as_of, session=session, limit=limit
+            sb,
+            user_id,
+            scope,
+            query,
+            after,
+            before,
+            tz,
+            as_of=as_of,
+            session=session,
+            limit=limit,
+            memory_sources=memory_sources,
         )
         if order in {"chronological", "latest"}:
             semantic["matches"].sort(
                 key=lambda row: (row["recorded_at"], row["event_id"]), reverse=order == "latest"
             )
-        if semantic["semantic_memory"]["status"] != "ready":
-            fallback = search_memory(
-                sb,
-                user_id,
-                allowed,
-                query=query,
-                folder=folder,
-                from_date=from_date,
-                through_date=through_date,
-                as_of=as_of,
-                tz=tz,
-                session=session,
-                order=order,
-                limit=limit,
-                queries=queries,
-                evidence_mode=evidence_mode,
-            )
+        if semantic["semantic_memory"]["status"] != "ready" or not (
+            semantic["matches"] or semantic["journal_hints"]
+        ):
+            fallback_strategy = "original" if as_of else "journal_guided"
+            try:
+                fallback = search_memory(
+                    sb,
+                    user_id,
+                    allowed,
+                    query=query,
+                    folder=folder,
+                    from_date=from_date,
+                    through_date=through_date,
+                    as_of=as_of,
+                    tz=tz,
+                    session=session,
+                    order=order,
+                    limit=limit,
+                    queries=queries,
+                    evidence_mode=evidence_mode,
+                    strategy=fallback_strategy,
+                )
+            except HTTPException as exc:
+                if exc.status_code < 500:
+                    raise
+                fallback_strategy = "unavailable"
+                fallback = {
+                    "status": "unavailable",
+                    "matches": [],
+                    "journal_hints": [],
+                    "coverage_complete": False,
+                    "originals_searched": False,
+                    "interpretation": (
+                        "Memory discovery and its history fallback are temporarily unavailable. "
+                        "Retry; no conclusion about prior work can be drawn."
+                    ),
+                }
+            semantic["semantic_memory"]["fallback"] = fallback_strategy
             fallback["semantic_memory"] = semantic["semantic_memory"]
             return fallback
         return {

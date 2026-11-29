@@ -212,3 +212,36 @@ it("opens a related journal without treating it as verified execution", async ()
     "entry",
   );
 });
+
+it("offers a retry during an outage without presenting absence of work", async () => {
+  vi.spyOn(api, "apiFetch").mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        memory_search: true,
+        semantic_memory: { status: "unavailable", fallback: "unavailable" },
+        matches: [],
+        journal_hints: [],
+        sessions: [],
+        total_sessions: 0,
+        total_entries: 0,
+      }),
+    ),
+  );
+  renderWithProviders(
+    <HistorySearchResults
+      folderId="repo"
+      timezone="UTC"
+      filters={{
+        ...emptyHistoryFilters,
+        mode: "semantic",
+        q: "similar experiment",
+      }}
+      onOpen={vi.fn()}
+    />,
+  );
+  expect(
+    await screen.findByText(/History search is temporarily unavailable/),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Retry search" })).toBeEnabled();
+  expect(screen.queryByText(/No source records were found/)).toBeNull();
+});

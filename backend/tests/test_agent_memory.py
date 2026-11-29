@@ -1532,3 +1532,53 @@ def test_semantic_journal_hints_have_report_citations_without_fabricated_origina
     assert entry["source"].startswith("Agent journal /") and "reported work" in entry["source"]
     assert entry["url"] is None
     assert entry["excerpt"] == "Reported replay test"
+
+
+@pytest.mark.parametrize("as_of,expected", [(None, "journal_guided"), ("2026-11-10", "original")])
+def test_empty_semantic_bank_uses_legacy_history_once_and_keeps_cutoff(as_of, expected):
+    from services.agent_memory import search_memory
+
+    empty = {"matches": [], "journal_hints": [], "semantic_memory": {"status": "ready"}}
+    with (
+        patch("services.hindsight_memory.discover", return_value=empty) as discover,
+        patch(
+            "services.agent_memory.search_memory", return_value={"status": "ok", "matches": []}
+        ) as legacy,
+    ):
+        result = search_memory(
+            Database(),
+            OWNER,
+            [FOLDER],
+            query="similar earlier experiment",
+            strategy="semantic",
+            as_of=as_of,
+        )
+    assert discover.call_count == legacy.call_count == 1
+    assert legacy.call_args.kwargs["strategy"] == expected
+    assert legacy.call_args.kwargs["as_of"] == as_of
+    assert result["semantic_memory"]["fallback"] == expected
+
+
+def test_memory_outage_does_not_turn_into_a_claim_that_no_work_happened():
+    from services.agent_memory import search_memory
+
+    with (
+        patch(
+            "services.hindsight_memory.discover",
+            return_value={
+                "matches": [],
+                "journal_hints": [],
+                "semantic_memory": {"status": "unavailable"},
+            },
+        ),
+        patch(
+            "services.agent_memory.search_memory", side_effect=HTTPException(503, "query_timeout")
+        ),
+    ):
+        result = search_memory(
+            Database(), OWNER, [FOLDER], query="similar earlier experiment", strategy="semantic"
+        )
+    assert result["status"] == "unavailable"
+    assert result["semantic_memory"]["fallback"] == "unavailable"
+    assert not result["coverage_complete"]
+    assert "no conclusion" in result["interpretation"]

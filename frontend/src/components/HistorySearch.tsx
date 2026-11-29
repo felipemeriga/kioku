@@ -322,12 +322,18 @@ export function HistorySearchResults({
     );
   if (query.data?.memory_search) {
     const matches = query.data.matches ?? [];
+    const unavailable = query.data.semantic_memory?.fallback === "unavailable";
     return (
       <Box className="history-search-results">
-        {query.data.semantic_memory?.status !== "ready" && (
+        {(query.data.semantic_memory?.status !== "ready" ||
+          query.data.semantic_memory?.fallback) && (
           <Alert severity="info" sx={{ mb: 2 }}>
-            Meaning search is not ready. Showing keyword matches from the
-            original archive.
+            {unavailable
+              ? "History search is temporarily unavailable. Please retry."
+              : "Showing keyword matches and journal reports from Kioku history."}
+            {unavailable && (
+              <Button onClick={() => void query.refetch()}>Retry search</Button>
+            )}
           </Alert>
         )}
         <Typography component="h3" sx={{ fontSize: 18, fontWeight: 650 }}>
@@ -338,12 +344,14 @@ export function HistorySearchResults({
           Related evidence from this repository. Open the original to verify
           context and later updates.
         </Typography>
-        {!matches.length && !query.data.journal_hints?.length && (
-          <Alert severity="info">
-            No source records were found in this search. This does not establish
-            that an approach was never tried.
-          </Alert>
-        )}
+        {!unavailable &&
+          !matches.length &&
+          !query.data.journal_hints?.length && (
+            <Alert severity="info">
+              No source records were found in this search. This does not
+              establish that an approach was never tried.
+            </Alert>
+          )}
         {!!query.data.journal_hints?.length && (
           <Box sx={{ my: 2 }}>
             <Typography component="h3" sx={{ fontSize: 18, fontWeight: 650 }}>
