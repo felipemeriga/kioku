@@ -129,3 +129,12 @@ def test_bank_probe_uses_supported_config_endpoint(monkeypatch, status):
     sync.ensure_bank("test-bank", "journal")
     client.get.assert_called_once_with("/v1/default/banks/test-bank/config")
     assert client.put.call_count == (1 if status == 404 else 0)
+
+
+def test_bank_creation_has_a_background_write_deadline(monkeypatch):
+    client = Mock()
+    client.get.return_value = response(404)
+    client.put.return_value = response()
+    monkeypatch.setattr(sync, "client", lambda: client)
+    sync.ensure_bank("new-bank", "original")
+    assert client.put.call_args.kwargs["timeout"] == 120

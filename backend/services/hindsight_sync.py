@@ -42,8 +42,11 @@ def ensure_bank(bank, kind):
     if existing.status_code == 200:
         return
     existing.raise_for_status() if existing.status_code != 404 else None
+    # Creating per-bank indexes can exceed the interactive recall deadline.
+    # A lost creation acknowledgement is safe: the next attempt probes config.
     response = c.put(
         path,
+        timeout=120,
         json={
             "name": bank,
             "retain_extraction_mode": "concise" if kind == "journal" else "chunks",
