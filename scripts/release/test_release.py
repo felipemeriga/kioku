@@ -38,7 +38,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(affected(["frontend/src/App.tsx"]), ["frontend"])
         self.assertEqual(affected(["mihari/mihari.py"]), ["mihari"])
         self.assertEqual(affected(["README.md", "docs/design.md"]), [])
-        self.assertEqual(len(affected(["scripts/release/release.py"])), 6)
+        self.assertEqual(len(affected(["scripts/release/release.py"])), 7)
         self.assertEqual(affected(["tsukai/src/tsukai/native.py"]), ["tsukai"])
 
     def test_versions_patch_and_lockfiles_stay_consistent(self):
@@ -147,6 +147,47 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(plan["images"][0]["package"], "tsukai")
             self.assertEqual(plan["images"][0]["context"], "tsukai")
             self.assertEqual(plan["images"][0]["dockerfile"], "tsukai/Dockerfile")
+
+    def test_hindsight_uses_root_build_context_and_private_hive_service(self):
+        self.assertEqual(
+            affected(["hindsight/kioku_hindsight/provider.py"]), ["hindsight"]
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with (
+                patch(
+                    "release.git",
+                    side_effect=[
+                        "",
+                        "head",
+                        "head",
+                        "",
+                        "release/deployed-base",
+                        "hindsight/Dockerfile",
+                    ],
+                ),
+                patch("release.release_levels", return_value={"hindsight": "patch"}),
+                patch("release.bump_packages", return_value={"hindsight": "0.1.1"}),
+            ):
+                plan = prepare(root, "head")
+            image = plan["images"][0]
+            self.assertEqual(image["context"], ".")
+            self.assertEqual(image["dockerfile"], "hindsight/Dockerfile")
+            path = root / "kioku/hindsight/docker-compose.yml"
+            path.parent.mkdir(parents=True)
+            path.write_text("    image: felipemeriga1/kioku-hindsight:bootstrap\n")
+            update_hive(
+                root,
+                plan,
+                [
+                    {
+                        "package": "hindsight",
+                        "image": image["image"],
+                        "digest": "sha256:" + "a" * 64,
+                    }
+                ],
+            )
+            self.assertIn("0.1.1-head@sha256:", path.read_text())
 
     def test_invalid_version_rejected(self):
         with self.assertRaises(ValueError):

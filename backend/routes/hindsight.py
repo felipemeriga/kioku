@@ -28,7 +28,7 @@ def authorize_bank(bank_id: str, authorization: str | None) -> ExecutionScope:
     if not secret or not hmac.compare_digest(authorization or "", f"Bearer {secret}"):
         raise HTTPException(401, "Invalid bridge credential")
     # Never accept owner, folders, model, endpoint or credentials from a memory.
-    banks = json.loads(os.getenv("HINDSIGHT_BANK_SCOPES", "{}"))
+    banks = json.loads((os.getenv("HINDSIGHT_BANK_SCOPES") or "{}"))
     grant = banks.get(bank_id)
     if not grant:
         match = re.fullmatch(r"kioku-([0-9a-f-]{36})-([0-9a-f-]{36})(?:-originals)?", bank_id)

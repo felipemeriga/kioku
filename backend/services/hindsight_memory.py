@@ -20,7 +20,7 @@ def configured():
 
 def bank_name(user_id, folder_id, kind="journal"):
     owner, folder = str(UUID(user_id)), str(UUID(folder_id))
-    aliases = json.loads(os.getenv("HINDSIGHT_FOLDER_BANKS", "{}"))
+    aliases = json.loads((os.getenv("HINDSIGHT_FOLDER_BANKS") or "{}"))
     grant = aliases.get(folder)
     if grant and grant.get("owner_id") == owner:
         return grant[kind]
@@ -128,7 +128,7 @@ def discover(sb, user_id, scope, query, after, before, tz, *, as_of=None, sessio
 
     selected_scope = scope
     if len(scope) > 2:
-        aliases = json.loads(os.getenv("HINDSIGHT_FOLDER_BANKS", "{}"))
+        aliases = json.loads((os.getenv("HINDSIGHT_FOLDER_BANKS") or "{}"))
         indexed = {fid for fid, grant in aliases.items() if grant.get("owner_id") == user_id}
         try:
             indexed.update(

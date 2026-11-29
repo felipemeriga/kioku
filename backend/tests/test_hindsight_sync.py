@@ -7,7 +7,9 @@ from services import hindsight_sync as sync
 
 
 def response(http_status=200, **body):
-    return httpx.Response(http_status, json=body, request=httpx.Request("GET", "http://memory/test"))
+    return httpx.Response(
+        http_status, json=body, request=httpx.Request("GET", "http://memory/test")
+    )
 
 
 @pytest.fixture
