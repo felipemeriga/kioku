@@ -131,3 +131,7 @@ test("nested directories find nearest scope and never skip invalid explicit conf
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("semantic history uses the shared source-grounded memory strategy", () => {
+  assert.equal(historyArguments("have we tried this?", { strategy: "semantic" }).strategy, "semantic");
+});

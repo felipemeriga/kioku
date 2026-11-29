@@ -53,8 +53,8 @@ export function historyArguments(
   if (!["chronological", "latest", "relevance"].includes(order))
     throw new Error("Order must be chronological, latest or relevance.");
   const strategy = opts.strategy;
-  if (strategy !== undefined && !["original", "journal-guided"].includes(strategy)) {
-    throw new Error("Strategy must be original or journal-guided.");
+  if (strategy !== undefined && !["original", "journal-guided", "semantic"].includes(strategy)) {
+    throw new Error("Strategy must be original, journal-guided or semantic.");
   }
   const evidenceMode = opts.evidenceMode;
   if (
