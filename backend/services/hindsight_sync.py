@@ -63,6 +63,23 @@ def ensure_bank(bank, kind):
     response.raise_for_status()
 
 
+def journal_content(entries):
+    summaries = set()
+    blocks = []
+    for entry in entries:
+        key = (entry["agent"], entry["session_id"], entry.get("summary") or "")
+        summary = ""
+        if key not in summaries:
+            summaries.add(key)
+            summary = f"Summary: {key[2]}\n"
+        blocks.append(
+            f"Journal entry {entry['entry_id']}; recorded {entry['captured_at']}; "
+            f"agent {entry['agent']}; session {entry['session_id']}\n"
+            f"Title: {entry['title']}\n{summary}{entry['body']}"
+        )
+    return "\n\n".join(blocks)
+
+
 def journal_item(sb, job):
     rows = (
         sb.table("agent_journal_days")
@@ -100,14 +117,7 @@ def journal_item(sb, job):
         raise ValueError("journal_entry_bound_exceeded")
     if not entries:
         return None
-    content = "\n\n".join(
-        (
-            f"Journal entry {entry['entry_id']}; recorded {entry['captured_at']}; "
-            f"agent {entry['agent']}; session {entry['session_id']}\n"
-            f"Title: {entry['title']}\nSummary: {entry['summary']}\n{entry['body']}"
-        )
-        for entry in entries
-    )
+    content = journal_content(entries)
     return {
         "content": content,
         "timestamp": entries[-1]["captured_at"],
@@ -439,22 +449,23 @@ def maintain():
                 sb.table("hindsight_purge_jobs").update({"error_code": type(exc).__name__}).eq(
                     "resource_key", purge["resource_key"]
                 ).execute()
-        jobs = sb.rpc("claim_hindsight_source_job", {}).execute().data or []
-        if jobs:
-            job = jobs[0]
-            try:
-                process_job(sb, job)
-            except Exception as exc:
-                log.warning(
-                    "hindsight sync failed source_job=%s code=%s", job["id"], type(exc).__name__
-                )
-                update(
-                    sb,
-                    job,
-                    status="failed",
-                    error_code=type(exc).__name__,
-                    lease_until=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
-                )
+        for _ in range(2):
+            jobs = sb.rpc("claim_hindsight_source_job", {}).execute().data or []
+            if jobs:
+                job = jobs[0]
+                try:
+                    process_job(sb, job)
+                except Exception as exc:
+                    log.warning(
+                        "hindsight sync failed source_job=%s code=%s", job["id"], type(exc).__name__
+                    )
+                    update(
+                        sb,
+                        job,
+                        status="failed",
+                        error_code=type(exc).__name__,
+                        lease_until=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+                    )
     finally:
         _guard.release()
 

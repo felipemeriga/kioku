@@ -96,3 +96,25 @@ def test_async_failure_retries_native_identity_instead_of_creating_a_second_oper
     sync.process_job(Mock(), dict(job, operation_id="existing"))
     assert client.post.call_args.args[0].endswith("/operations/existing/retry")
     assert "operation_id" not in client.post.call_args.kwargs
+
+
+def test_daily_payload_preserves_every_entry_and_deduplicates_only_identical_session_summaries():
+    entries = [
+        dict(
+            agent="codex",
+            session_id="native",
+            summary="Shared summary",
+            entry_id=str(i),
+            captured_at=f"2026-11-29T12:0{i}:00Z",
+            title="Title",
+            body=f"Unique body {i}",
+        )
+        for i in range(3)
+    ]
+    entries.append(dict(entries[0], entry_id="other-host", session_id="other-native"))
+    content = sync.journal_content(entries)
+    assert content.count("Summary: Shared summary") == 2
+    assert content.count("Journal entry ") == 4
+    for entry in entries:
+        assert f"Journal entry {entry['entry_id']};" in content
+        assert entry["body"] in content

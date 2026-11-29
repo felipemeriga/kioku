@@ -18,6 +18,8 @@ BEGIN
  ASSERT (counts->>'expected_sources')::integer=3,'source inventory mismatch';
  ASSERT (counts->>'completed_sources')::integer=0,'unsubmitted sources marked complete';
  UPDATE public.hindsight_source_jobs SET lease_until=now()+interval '1 hour' WHERE folder_id<>folder OR source_kind='original';
+ ASSERT (SELECT lease_until>now()+interval '90 seconds' FROM public.hindsight_source_jobs WHERE folder_id=folder AND source_kind='journal'),'journal quiet window missing';
+ UPDATE public.hindsight_source_jobs SET lease_until=now()-interval '1 second' WHERE folder_id=folder AND source_kind='journal';
  SELECT id INTO job FROM public.claim_hindsight_source_job();
  ASSERT job IS NOT NULL,'claim missing';
  ASSERT (SELECT folder_id FROM public.hindsight_source_jobs WHERE id=job)=folder,'claim scope fixture failed';
@@ -25,6 +27,8 @@ BEGIN
  ASSERT claimed=0,'active lease was claimed twice';
  UPDATE public.hindsight_source_jobs SET lease_until=now()-interval '1 second' WHERE id=job;
  ASSERT (SELECT id FROM public.claim_hindsight_source_job())=job,'expired lease not recovered';
+ UPDATE public.hindsight_source_jobs SET lease_until=now()-interval '1 second' WHERE folder_id=folder AND source_identity=s1::text||'/same-object';
+ ASSERT (SELECT source_kind FROM public.claim_hindsight_source_job())='original','journal processing blocked original lane';
  UPDATE public.hindsight_source_jobs SET status='completed',bank_id='qa-bank',document_ids=ARRAY['qa-doc'] WHERE folder_id=folder;
  counts:=public.hindsight_folder_status(owner,folder);
  ASSERT (counts->>'completed_sources')::integer=3,'completed source accounting mismatch';
