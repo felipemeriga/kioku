@@ -391,7 +391,7 @@ async def search_agent_history(
     projection: Literal["discovery", "overview"] = "discovery",
     strategy: Literal["original", "journal_guided", "semantic"] = "original",
     memory_sources: Literal["all", "journals", "originals"] = "all",
-    evidence_mode: Literal["hydrate", "cached_preview"] = "hydrate",
+    evidence_mode: Literal["hydrate", "cached_preview"] = "cached_preview",
 ) -> str:
     """Recall reported work and original evidence across authorized repositories.
 

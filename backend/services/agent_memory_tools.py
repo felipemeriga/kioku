@@ -31,6 +31,7 @@ SEARCH_PROPERTIES = {
     "evidence_mode": {
         "type": "string",
         "enum": ["hydrate", "cached_preview"],
+        "default": "cached_preview",
         "description": (
             "Cached preview mode returns exact indexed excerpts when available. "
             "Open references marked requires_evidence_read before citing those records."
@@ -173,6 +174,10 @@ def execute_memory_tool(
     arguments = dict(arguments)
     if name == "search_agent_history":
         arguments.setdefault("limit", 10)
+        if arguments.get("projection") == "overview":
+            arguments["evidence_mode"] = "hydrate"  # Metadata-only inventory has no deep spans.
+        else:
+            arguments.setdefault("evidence_mode", "cached_preview")
         if type(arguments["limit"]) is not int or not 1 <= arguments["limit"] <= 10:
             return json.dumps({"status": "error", "code": "invalid_memory_page_limit"})
         arguments["tz"] = arguments.pop("timezone", "UTC")
