@@ -6,11 +6,13 @@ import time
 from uuid import uuid4
 
 import httpx
+from kioku_hindsight.client import KiokuMemoryClient
 
 
 def main():
     bank = os.environ["HINDSIGHT_SMOKE_BANK"]
-    marker = "pilot-cache-" + uuid4().hex[:10]
+    existing = os.environ.get("HINDSIGHT_SMOKE_EXISTING_MARKER")
+    marker = existing or "pilot-cache-" + uuid4().hex[:10]
     timings = {}
     with httpx.Client(
         base_url=os.environ.get("HINDSIGHT_SMOKE_URL", "http://127.0.0.1:8888"),
@@ -19,7 +21,15 @@ def main():
         },
         timeout=900,
     ) as client:
-        for day, status in [("2026-11-20", "rejected"), ("2026-11-25", "approved")]:
+        records = (
+            [] if existing else [("2026-11-20", "rejected"), ("2026-11-25", "approved")]
+        )
+        for day, status in records:
+            reason = (
+                "because CPU usage exceeded the baseline"
+                if status == "rejected"
+                else "after new measurements showed CPU usage below the baseline"
+            )
             start = time.monotonic()
             response = client.post(
                 f"/v1/default/banks/{bank}/memories",
@@ -27,8 +37,8 @@ def main():
                     "items": [
                         {
                             "content": (
-                                f"Synthetic integration fixture: on {day}, the team {status} "
-                                f"the {marker} experiment. This is a dated decision, not a production fact."
+                                f"On {day}, the engineering team {status} "
+                                f"the {marker} experiment {reason}."
                             ),
                             "timestamp": day + "T12:00:00Z",
                             "document_id": f"synthetic/{marker}/{day}",
@@ -64,21 +74,15 @@ def main():
         assert f"synthetic/{marker}/2026-11-20" in documents
         assert f"synthetic/{marker}/2026-11-25" in documents
         start = time.monotonic()
-        historical = client.post(
-            f"/v1/default/banks/{bank}/memories/recall",
-            json={
-                "query": f"What decision was made about {marker}?",
-                "types": ["world", "experience"],
-                "max_tokens": 4096,
-                "budget": "low",
-                "temporal_window": {
-                    "start": "2026-11-20T00:00:00Z",
-                    "end": "2026-11-22T23:59:59Z",
-                },
-            },
+        historical_payload = KiokuMemoryClient(client).recall(
+            bank,
+            f"What decision was made about {marker}?",
+            event_window=("2026-11-20T00:00:00Z", "2026-11-22T23:59:59Z"),
         )
-        historical.raise_for_status()
-        historical_results = historical.json()["results"]
+        historical_results = historical_payload["results"]
+        historical_documents = {item.get("document_id") for item in historical_results}
+        assert f"synthetic/{marker}/2026-11-20" in historical_documents
+        assert f"synthetic/{marker}/2026-11-25" not in historical_documents
         historical_text = " ".join(item["text"] for item in historical_results).lower()
         assert "rejected" in historical_text, (
             "Historical recall omitted the earlier decision"
