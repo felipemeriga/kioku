@@ -26,6 +26,26 @@ def patch(path):
     path.write_text(source.replace(anchor, replacement))
 
 
+def patch_http_errors(path):
+    source = path.read_text()
+    start = source.index(
+        "            import traceback\n\n            # Create a summary of the input for debugging\n"
+    )
+    end_marker = "            raise HTTPException(status_code=500, detail=str(e))"
+    end = source.index(end_marker, start) + len(end_marker)
+    safe = """            # Kioku originals can contain credentials: never dump source input or
+            # exception bodies into service logs or HTTP responses.
+            logger.error("Retain failed bank=%s code=%s items=%s", bank_id,
+                         type(e).__name__, len(request.items))
+            raise HTTPException(status_code=500, detail={"code": "retain_failed",
+                                                        "error_type": type(e).__name__})"""
+    path.write_text(source[:start] + safe + source[end:])
+
+
 if __name__ == "__main__":
     spec = importlib.util.find_spec("hindsight_api")
-    patch(Path(spec.submodule_search_locations[0]) / "engine/memory_engine.py")
+    root = Path(spec.submodule_search_locations[0])
+    patch(root / "engine/memory_engine.py")
+    http = root / "api/http.py"
+    if "# Kioku originals can contain credentials:" not in http.read_text():
+        patch_http_errors(http)

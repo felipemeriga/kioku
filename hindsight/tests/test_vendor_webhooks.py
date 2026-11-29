@@ -59,3 +59,34 @@ def test_registered_receivers_preserve_per_content_events(monkeypatch):
         )
 
     asyncio.run(run())
+
+
+def test_retain_failure_never_logs_source_or_exception_secret(tmp_path):
+    from unittest.mock import Mock
+    from fastapi import HTTPException
+    from patch_vendor import patch_http_errors
+    import pytest
+
+    fixture = tmp_path / "http.py"
+    fixture.write_text("""def build():
+    def retain(request):
+        bank_id = "bank"
+        try:
+            raise ValueError("synthetic-private-value")
+        except Exception as e:
+            import traceback
+
+            # Create a summary of the input for debugging
+            logger.error(str(e) + str(request.items))
+            raise HTTPException(status_code=500, detail=str(e))
+    return retain
+""")
+    patch_http_errors(fixture)
+    logger = Mock()
+    namespace = {"logger": logger, "HTTPException": HTTPException}
+    exec(compile(fixture.read_text(), str(fixture), "exec"), namespace)
+    with pytest.raises(HTTPException) as failure:
+        namespace["build"]()(SimpleNamespace(items=["synthetic-private-value"]))
+    assert failure.value.status_code == 500
+    assert failure.value.detail == {"code": "retain_failed", "error_type": "ValueError"}
+    assert "synthetic-private-value" not in str(logger.mock_calls)
