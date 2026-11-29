@@ -16,7 +16,7 @@ services:
     volumes:
       - ${EMBEDDING_CACHE_DIR:?private embedding cache directory required}:/embedding-cache
       - models:/root/.cache/huggingface:ro
-    mem_limit: 2g
+    mem_limit: 3g
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
   hindsight:

@@ -55,9 +55,9 @@ def poll_operation(client, path):
     raise RuntimeError("Operation status unavailable after bounded retries")
 
 
-def ingest(root, kind, limit=None, batch_size=2048):
-    if batch_size < 1:
-        raise ValueError("Batch size must be positive")
+def ingest(root, kind, limit=None, batch_size=2048, start_document=1):
+    if batch_size < 1 or start_document < 1:
+        raise ValueError("Batch size and start document must be positive")
     bank = "c360-lead" if kind == "journal" else "c360-lead-originals"
     db = sqlite3.connect(root / (kind + "-import.sqlite"))
     db.execute(
@@ -99,6 +99,8 @@ def ingest(root, kind, limit=None, batch_size=2048):
         ):
             if limit is not None and number > limit:
                 break
+            if number < start_document:
+                continue
             op_id = str(uuid5(NAMESPACE_URL, bank + "/" + doc_id))
             previous = db.execute(
                 "SELECT status FROM imports WHERE document_id=?", (doc_id,)
@@ -250,5 +252,6 @@ if __name__ == "__main__":
     parser.add_argument("kind", choices=["journal", "original"])
     parser.add_argument("--limit", type=int)
     parser.add_argument("--batch-size", type=int, default=2048)
+    parser.add_argument("--start-document", type=int, default=1)
     args = parser.parse_args()
-    ingest(args.directory, args.kind, args.limit, args.batch_size)
+    ingest(args.directory, args.kind, args.limit, args.batch_size, args.start_document)
