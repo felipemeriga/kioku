@@ -175,6 +175,26 @@ await db.exec(
     "utf8",
   ),
 );
+const candidatePlan = (
+  await db.query(`SELECT pg_get_functiondef(
+  'search_agent_memory_v2(uuid,uuid[],text[],timestamptz,timestamptz,text,text,integer,integer,text[],text)'::regprocedure
+) body`)
+).rows[0].body;
+await db.exec(
+  candidatePlan.replace(
+    "public.search_agent_memory_v2(",
+    "public.memory_search_candidate_plan(",
+  ),
+);
+await db.exec(
+  fs.readFileSync(
+    new URL(
+      "../../../supabase/migrations/20261129004000_memory_identifier_candidates.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
 const matchingVectors = (
   await db.query(`
   WITH docs(v) AS (
@@ -231,7 +251,9 @@ const call = async (name, args) => {
     const identifier = await invoke("memory_search_identifier_plan", args);
     const width = await invoke("memory_search_width_plan", args);
     const scoring = await invoke("memory_search_scoring_plan", args);
+    const candidate = await invoke("memory_search_candidate_plan", args);
     if (
+      JSON.stringify(candidate) !== JSON.stringify(result) ||
       JSON.stringify(scoring) !== JSON.stringify(result) ||
       JSON.stringify(deployed) !== JSON.stringify(result) ||
       JSON.stringify(identifier) !== JSON.stringify(result) ||
@@ -448,6 +470,17 @@ if (r.total_matches !== 0) throw Error("v2 cross-tenant leak");
 r = await search2(["unknown_symbol", "archive"], { ids: ["unknown_symbol"] });
 if (!r.unmatched_identifiers.includes("unknown_symbol"))
   throw Error("identifier miss was hidden");
+// Identifier focus must not suppress ordinary matches when the identifier is
+// outside the requested cutoff or the supplied identifiers were not queried.
+await search2(["archive", "GOMEMLIMIT"], {
+  ids: ["gomemlimit"],
+  before: "2026-11-06T03:00:00Z",
+});
+await search2(["archive"], { ids: ["gomemlimit"] });
+await search2(["archive", "GOMEMLIMIT"], {
+  ids: ["gomemlimit"],
+  session: "01prefix-f",
+});
 // Both execution paths retain exact order and metadata across the size boundary.
 for (const eventCount of [32767, 32768]) {
   await db.query(
