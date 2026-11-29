@@ -31,6 +31,7 @@ SEARCH_PROPERTIES = {
     "evidence_mode": {
         "type": "string",
         "enum": ["hydrate", "cached_preview"],
+        "default": "cached_preview",
         "description": (
             "Cached preview mode returns exact indexed excerpts when available. "
             "Open references marked requires_evidence_read before citing those records."
@@ -99,7 +100,8 @@ DEFINITIONS = [
             "never broaden authorization. Resolve relative dates in the user "
             "timezone and pass explicit dates. For as-of knowledge use as_of, which"
             " excludes later original records and omits revisable journal "
-            "summaries. Read original evidence before treating reports as proof. "
+            "summaries. Session overviews are cumulative context, not the time of an outcome. "
+            "Read dated original evidence before treating reports as proof. "
             "Use semantic for conceptually similar attempts, journal_guided for daily reports, "
             "and original for exact cross-session checks. "
             "Check coverage/has_more; do not infer nothing happened from "
@@ -173,6 +175,10 @@ def execute_memory_tool(
     arguments = dict(arguments)
     if name == "search_agent_history":
         arguments.setdefault("limit", 10)
+        if arguments.get("projection") == "overview":
+            arguments["evidence_mode"] = "hydrate"  # Metadata-only inventory has no deep spans.
+        else:
+            arguments.setdefault("evidence_mode", "cached_preview")
         if type(arguments["limit"]) is not int or not 1 <= arguments["limit"] <= 10:
             return json.dumps({"status": "error", "code": "invalid_memory_page_limit"})
         arguments["tz"] = arguments.pop("timezone", "UTC")

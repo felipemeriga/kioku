@@ -2313,7 +2313,7 @@ def search_agent_history(
     projection: str = "discovery",
     strategy: str = "original",
     memory_sources: str = "all",
-    evidence_mode: str = "hydrate",
+    evidence_mode: str = "cached_preview",
 ) -> str:
     """Recall previous agent work from originals within this key's authorized subtree.
 
@@ -2355,7 +2355,7 @@ def search_agent_history(
         projection=projection,
         strategy=strategy,
         memory_sources=memory_sources,
-        evidence_mode=evidence_mode,
+        evidence_mode="hydrate" if projection == "overview" else evidence_mode,
     )
 
 

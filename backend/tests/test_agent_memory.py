@@ -494,6 +494,11 @@ def test_public_and_native_mcp_register_readonly_offloaded_memory_tools():
     native = {tool.name: tool for tool in asyncio.run(native_mcp.list_tools())}
     public = {tool.name: tool for tool in asyncio.run(mcp_server.mcp.list_tools())}
     assert native["search_agent_history"].inputSchema["properties"]["limit"]["maximum"] == 10
+    for tools in [public, native]:
+        assert (
+            tools["search_agent_history"].inputSchema["properties"]["evidence_mode"]["default"]
+            == "cached_preview"
+        )
     for tools, max_neighbors, max_chars in [(public, 3, 16000), (native, 1, 8000)]:
         properties = tools["read_agent_evidence"].inputSchema["properties"]
         for bound in ("before_records", "after_records"):
@@ -1431,7 +1436,10 @@ def test_journal_discovery_reranks_reports_without_searching_originals(reranked)
 
 
 @pytest.mark.parametrize("strategy", ["original", "journal_guided"])
-def test_cached_preview_defers_deep_span_without_changing_rank_or_reference(monkeypatch, strategy):
+@pytest.mark.parametrize("explicit_mode", [True, False])
+def test_cached_preview_defers_deep_span_without_changing_rank_or_reference(
+    monkeypatch, strategy, explicit_mode
+):
     from services.agent_memory_tools import execute_memory_tool
 
     monkeypatch.setenv("SUPABASE_SERVICE_KEY", "test-only-reference-key")
@@ -1465,7 +1473,7 @@ def test_cached_preview_defers_deep_span_without_changing_rank_or_reference(monk
             execute_memory_tool(
                 sb,
                 "search_agent_history",
-                {**arguments, "evidence_mode": "cached_preview"},
+                {**arguments, **({"evidence_mode": "cached_preview"} if explicit_mode else {})},
                 OWNER,
                 [FOLDER],
                 debug_retrieval=debug,
