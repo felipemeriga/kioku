@@ -29,6 +29,9 @@ def strict_event_window(payload: dict, *, start: str, end: str) -> dict:
         if fact.get("type") not in {"world", "experience"}:
             continue
         first = _date(fact.get("occurred_start"))
+        metadata = fact.get("metadata") or {}
+        if first is None and metadata.get("source_kind") == "original":
+            first = _date(metadata.get("source_recorded_at"))
         raw_end = fact.get("occurred_end")
         last = _date(raw_end) if raw_end is not None else first
         if first is None or last is None or first > last:
@@ -41,3 +44,30 @@ def strict_event_window(payload: dict, *, start: str, end: str) -> dict:
         "strict_event_window": True,
         "coverage": "filtered_candidates",
     }
+
+
+def strict_source_cutoff(payload: dict, *, as_of: str) -> dict:
+    """Only return source versions actually available by the requested instant."""
+    cutoff = _date(as_of)
+    if cutoff is None:
+        raise ValueError("Source cutoff must include a timezone")
+    selected = []
+    for fact in payload["results"]:
+        if fact.get("type") not in {"world", "experience"}:
+            continue
+        metadata = fact.get("metadata") or {}
+        kind = metadata.get("source_kind")
+        available = (
+            _date(
+                metadata.get(
+                    "source_recorded_at"
+                    if kind == "original"
+                    else "source_available_at"
+                )
+            )
+            if kind in {"original", "journal"}
+            else None
+        )
+        if available is not None and available <= cutoff:
+            selected.append(fact)
+    return {"results": selected, "as_of": as_of, "coverage": "filtered_candidates"}

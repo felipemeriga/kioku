@@ -28,6 +28,45 @@ def token_slices(text, tokenizer, limit=440):
         yield text
 
 
+def prepare_journal_files(root):
+    source = json.loads((root / "source-manifest.json").read_text())
+    manifest_sha = hashlib.sha256(
+        (root / "source-manifest.json").read_bytes()
+    ).hexdigest()
+    output = root / "planned"
+    output.mkdir(exist_ok=True)
+    days = defaultdict(list)
+    for entry in source["journals"]:
+        days[entry["journal_date"]].append(entry)
+    day_metadata = {d["journal_date"]: d for d in source["journal_days"]}
+    for day, entries in sorted(days.items()):
+        entries.sort(key=lambda e: (e["captured_at"], e["entry_id"]))
+        body = "\n\n".join(
+            f"Journal entry {e['entry_id']}; recorded {e['captured_at']}; agent {e['agent']}; session {e['session_id']}\n"
+            f"Title: {e['title']}\nSummary: {e['summary']}\n{e['body']}"
+            for e in entries
+        )
+        item = {
+            "content": body,
+            "timestamp": entries[-1]["captured_at"],
+            "context": "Attributed agent journal reports. Preserve reported/proposed/verified status and historical dates.",
+            "metadata": {
+                "source_kind": "journal",
+                "source_snapshot_sha256": manifest_sha,
+                "folder_id": source["folder"],
+                "journal_date": day,
+                "source_available_at": day_metadata[day]["synced_at"],
+                "entry_count": str(len(entries)),
+                "source_sha256": day_metadata[day]["content_sha256"],
+            },
+            "tags": ["source:journal", "day:" + day],
+        }
+        (output / ("journal-" + day + ".jsonl")).write_text(
+            json.dumps(item, ensure_ascii=False) + "\n"
+        )
+    return set(days)
+
+
 def prepare(root):
     from services.agent_evidence_parser import iter_segment
     from transformers import AutoTokenizer
@@ -134,6 +173,9 @@ def prepare(root):
                         "role": event["role"],
                         "event_type": event["event_type"],
                         "evidence_url": f"https://kioku.merigafy.com/folders/{source['folder']}/agent-sessions/{session['id']}?event={event['event_id']}",
+                        "source_truncated": str(
+                            bool(event.get("source_truncated"))
+                        ).lower(),
                     }
                     item = {
                         "content": piece,
@@ -151,35 +193,7 @@ def prepare(root):
     finally:
         for handle in files.values():
             handle.close()
-    days = defaultdict(list)
-    for entry in source["journals"]:
-        days[entry["journal_date"]].append(entry)
-    day_metadata = {d["journal_date"]: d for d in source["journal_days"]}
-    for day, entries in sorted(days.items()):
-        entries.sort(key=lambda e: (e["captured_at"], e["entry_id"]))
-        body = "\n\n".join(
-            f"Journal entry {e['entry_id']}; recorded {e['captured_at']}; agent {e['agent']}; session {e['session_id']}\n"
-            f"Title: {e['title']}\nSummary: {e['summary']}\n{e['body']}"
-            for e in entries
-        )
-        item = {
-            "content": body,
-            "timestamp": entries[-1]["captured_at"],
-            "context": "Attributed agent journal reports. Preserve reported/proposed/verified status and historical dates.",
-            "metadata": {
-                "source_kind": "journal",
-                "source_snapshot_sha256": manifest_sha,
-                "folder_id": source["folder"],
-                "journal_date": day,
-                "source_available_at": day_metadata[day]["synced_at"],
-                "entry_count": str(len(entries)),
-                "source_sha256": day_metadata[day]["content_sha256"],
-            },
-            "tags": ["source:journal", "day:" + day],
-        }
-        (output / ("journal-" + day + ".jsonl")).write_text(
-            json.dumps(item, ensure_ascii=False) + "\n"
-        )
+    days = prepare_journal_files(root)
     documents = []
     expected_names = {"original-" + key + ".jsonl" for key in files} | {
         "journal-" + day + ".jsonl" for day in days

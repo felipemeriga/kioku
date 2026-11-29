@@ -1,12 +1,23 @@
 """Official Hindsight provider interface, using Kioku's scoped subscription bridge."""
 
+import asyncio
 import json
 from contextlib import asynccontextmanager
+from weakref import WeakKeyDictionary
 
 import httpx
 from hindsight_api.engine.llm_interface import LLMInterface
 from hindsight_api.engine.response_models import LLMCallResult, TokenUsage
 from hindsight_api.schema_context import get_current_bank_id
+
+_slots = WeakKeyDictionary()
+
+
+def generation_slot():
+    loop = asyncio.get_running_loop()
+    if loop not in _slots:
+        _slots[loop] = asyncio.Semaphore(1)
+    return _slots[loop]
 
 
 @asynccontextmanager
@@ -50,7 +61,8 @@ class KiokuSubscription(LLMInterface):
         if not bank_id:
             raise PermissionError("Subscription generation requires a memory bank")
         # Do not retry a POST here: Tsukai owns durable inference and its retries.
-        async with (attempt_context or _attempt)():
+        # One Hindsight inference at a time leaves capacity for interactive chat.
+        async with generation_slot(), (attempt_context or _attempt)():
             response = await self.client.post(
                 "completion",
                 json={

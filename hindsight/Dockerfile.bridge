@@ -3,5 +3,7 @@ FROM ${BACKEND_IMAGE}
 COPY backend/routes/hindsight.py /app/routes/hindsight.py
 COPY backend/services/ai/registry.py /app/services/ai/registry.py
 COPY backend/services/ai/contracts.py /app/services/ai/contracts.py
+RUN /usr/local/bin/python -m pip install --no-cache-dir --target=/app/.venv/lib/python3.12/site-packages --no-deps onnxruntime==1.32.0
 COPY hindsight/bridge.py /app/hindsight_bridge.py
+COPY hindsight/embedding_cache.py /app/embedding_cache.py
 CMD ["uvicorn", "hindsight_bridge:app", "--host", "0.0.0.0", "--port", "8790"]

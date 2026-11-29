@@ -114,3 +114,40 @@ def test_failures_are_not_retried_or_returned_as_memories(
         await provider.cleanup()
 
     asyncio.run(run())
+
+
+def test_multiple_providers_share_one_subscription_slot(monkeypatch):
+    monkeypatch.setattr("kioku_hindsight.provider.get_current_bank_id", lambda: "pilot")
+
+    async def run():
+        active = 0
+        maximum = 0
+
+        async def handle(request):
+            nonlocal active, maximum
+            active += 1
+            maximum = max(maximum, active)
+            await asyncio.sleep(0.01)
+            active -= 1
+            return httpx.Response(200, json={"text": "ok"})
+
+        providers = [
+            KiokuSubscription(
+                provider="kioku",
+                api_key="synthetic",
+                base_url="http://bridge",
+                model="haiku",
+            )
+            for _ in range(2)
+        ]
+        for provider in providers:
+            await provider.client.aclose()
+            provider.client = httpx.AsyncClient(
+                base_url="http://bridge/", transport=httpx.MockTransport(handle)
+            )
+        await asyncio.gather(*(provider.call([]) for provider in providers))
+        assert maximum == 1
+        for provider in providers:
+            await provider.cleanup()
+
+    asyncio.run(run())
