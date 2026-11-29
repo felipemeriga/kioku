@@ -300,6 +300,8 @@ def discover(
     # Generated facts are navigation hints only. Return canonical journal text,
     # and reject superseded revisions before exposing a reported claim.
     hints = []
+    extra_hints = []
+    journal_archives = {}
     seen_entries = set()
     seen_days = set()
     for fact in facts:
@@ -359,29 +361,33 @@ def discover(
             ),
             reverse=True,
         )
+        day_hints = []
         for entry in entries[:2]:
             if entry["entry_id"] in seen_entries or not within(entry["captured_at"], after, before):
                 continue
-            archive = (
-                sb.table("agent_evidence_sessions")
-                .select("id")
-                .eq("user_id", user_id)
-                .eq("folder_id", fid)
-                .eq("native_session_id", entry["session_id"])
-                .eq("agent", entry["agent"])
-                .is_("deleted_at", "null")
-                .limit(2)
-                .execute()
-                .data
-                or []
-            )
+            archive_key = (fid, entry["session_id"], entry["agent"])
+            if archive_key not in journal_archives:
+                journal_archives[archive_key] = (
+                    sb.table("agent_evidence_sessions")
+                    .select("id")
+                    .eq("user_id", user_id)
+                    .eq("folder_id", fid)
+                    .eq("native_session_id", entry["session_id"])
+                    .eq("agent", entry["agent"])
+                    .is_("deleted_at", "null")
+                    .limit(2)
+                    .execute()
+                    .data
+                    or []
+                )
+            archive = journal_archives[archive_key]
             if session and not (
                 entry["session_id"].startswith(session)
                 or any(row["id"].startswith(session) for row in archive)
             ):
                 continue
             seen_entries.add(entry["entry_id"])
-            hints.append(
+            day_hints.append(
                 {
                     "source_kind": "journal_report",
                     "source_sha256": meta["source_sha256"],
@@ -402,6 +408,12 @@ def discover(
                     "follow_up_as_of": datetime.now(timezone.utc).isoformat(),
                 }
             )
-        if len(hints) >= 4:
-            break
-    return {"matches": matches, "journal_hints": hints[:4], "semantic_memory": coverage}
+        # Cover each retrieved day before spending another slot on the same
+        # day's cumulative report. Later updates must not disappear behind duplicates.
+        hints.extend(day_hints[:1])
+        extra_hints.extend(day_hints[1:])
+    return {
+        "matches": matches,
+        "journal_hints": (hints + extra_hints)[:4],
+        "semantic_memory": coverage,
+    }
