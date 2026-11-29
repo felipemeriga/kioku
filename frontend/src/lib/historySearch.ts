@@ -39,6 +39,7 @@ export type HistorySearchResponse = {
     title: string;
     summary_excerpt: string;
     captured_at: string;
+    originals_available?: boolean;
   }[];
   matches?: {
     event_id: string;

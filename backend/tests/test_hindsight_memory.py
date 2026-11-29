@@ -325,3 +325,43 @@ def test_observations_only_navigate_to_their_provenance_not_generated_claims(mon
     assert rows == [source]
     assert "Generated resolution" not in json.dumps(rows)
     assert coverage["coverage_complete"] is False
+
+
+def test_older_journal_report_remains_discoverable_without_an_original_archive(monkeypatch):
+    db = Database()
+    db.rows["agent_evidence_sessions"] = []
+    db.rows["agent_journal_days"] = [
+        dict(user_id=OWNER, folder_id=FOLDER, journal_date="2026-10-30", content_sha256=SHA)
+    ]
+    db.rows["agent_journal_search_entries"] = [
+        dict(
+            user_id=OWNER,
+            folder_id=FOLDER,
+            journal_date="2026-10-30",
+            entry_id="old-entry",
+            session_id="old-native",
+            agent="codex",
+            title="DST investigation",
+            summary="Reported investigation",
+            body="Reported DST check",
+            captured_at="2026-10-30T12:00:00Z",
+        )
+    ]
+    fact = {
+        "type": "world",
+        "text": "DST check",
+        "metadata": {
+            "source_kind": "journal",
+            "folder_id": FOLDER,
+            "journal_date": "2026-10-30",
+            "source_sha256": SHA,
+        },
+    }
+    monkeypatch.setattr(memory, "candidates", lambda *args, **kwargs: ([fact], {"status": "ready"}))
+    result = memory.discover(db, OWNER, {FOLDER: "repo"}, "DST", None, None, "UTC")
+    hint = result["journal_hints"][0]
+    assert hint["source_kind"] == "journal_report"
+    assert hint["summary_excerpt"] == "Reported DST check"
+    assert not hint["originals_available"] and hint["archive_session_ids"] == []
+    assert hint["session_id"] == "old-native"
+    assert result["matches"] == []

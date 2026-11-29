@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { ReadableContent } from "./agent-evidence/ReadableContent";
 import { evidenceUrl } from "../lib/agentEvidenceApi";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -363,16 +364,16 @@ export function HistorySearchResults({
                   <Typography variant="caption" color="text.secondary">
                     {day} · Journal report
                   </Typography>
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      whiteSpace: "pre-wrap",
-                      overflowWrap: "anywhere",
-                      my: 1.5,
-                    }}
-                  >
-                    {hint.summary_excerpt.slice(0, 700)}
-                  </Typography>
+                  {hint.originals_available === false && (
+                    <Typography variant="caption" color="text.secondary">
+                      Journal retained; original conversation was not archived.
+                    </Typography>
+                  )}
+                  <Box sx={{ overflowWrap: "anywhere", minWidth: 0, my: 1.5 }}>
+                    <ReadableContent
+                      text={hint.summary_excerpt.slice(0, 700)}
+                    />
+                  </Box>
                   <Button
                     onClick={() =>
                       onOpen(

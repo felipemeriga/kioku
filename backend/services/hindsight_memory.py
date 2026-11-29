@@ -314,11 +314,27 @@ def discover(sb, user_id, scope, query, after, before, tz, *, as_of=None, sessio
             .data
             or []
         )
-        terms = set(lexical_terms([fact["text"]]))
+        # A day can contain the request, experiment and later result. Rank with
+        # all retrieved facts for that exact revision, not only its first fact.
+        terms = set(
+            lexical_terms(
+                [
+                    query,
+                    *[
+                        related["text"]
+                        for related in facts
+                        if related["metadata"].get("source_kind") == "journal"
+                        and related["metadata"].get("folder_id") == fid
+                        and related["metadata"].get("journal_date") == day
+                        and related["metadata"].get("source_sha256") == meta.get("source_sha256")
+                    ],
+                ]
+            )
+        )
         entries.sort(
             key=lambda entry: len(terms & set(lexical_terms([entry["body"]]))), reverse=True
         )
-        for entry in entries[:1]:
+        for entry in entries[:2]:
             if entry["entry_id"] in seen_entries or not within(entry["captured_at"], after, before):
                 continue
             archive = (
@@ -334,10 +350,9 @@ def discover(sb, user_id, scope, query, after, before, tz, *, as_of=None, sessio
                 .data
                 or []
             )
-            if len(archive) != 1 or (
-                session
-                and archive[0]["id"] != session
-                and not entry["session_id"].startswith(session)
+            if session and not (
+                entry["session_id"].startswith(session)
+                or any(row["id"].startswith(session) for row in archive)
             ):
                 continue
             seen_entries.add(entry["entry_id"])
@@ -346,7 +361,9 @@ def discover(sb, user_id, scope, query, after, before, tz, *, as_of=None, sessio
                     "source_kind": "journal_report",
                     "folder_id": fid,
                     "repository": scope[fid],
-                    "session_id": archive[0]["id"],
+                    "session_id": archive[0]["id"] if len(archive) == 1 else entry["session_id"],
+                    "archive_session_ids": [row["id"] for row in archive],
+                    "originals_available": bool(archive),
                     "entry_id": entry["entry_id"],
                     "native_session_id": entry["session_id"],
                     "agent": entry["agent"],
@@ -356,6 +373,6 @@ def discover(sb, user_id, scope, query, after, before, tz, *, as_of=None, sessio
                     "follow_up_as_of": datetime.now(timezone.utc).isoformat(),
                 }
             )
-        if len(hints) >= 3:
+        if len(hints) >= 4:
             break
-    return {"matches": matches, "journal_hints": hints, "semantic_memory": coverage}
+    return {"matches": matches, "journal_hints": hints[:4], "semantic_memory": coverage}
