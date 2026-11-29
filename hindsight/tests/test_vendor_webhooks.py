@@ -90,3 +90,48 @@ def test_retain_failure_never_logs_source_or_exception_secret(tmp_path):
     assert failure.value.status_code == 500
     assert failure.value.detail == {"code": "retain_failed", "error_type": "ValueError"}
     assert "synthetic-private-value" not in str(logger.mock_calls)
+
+
+def test_original_timestamps_are_not_shifted_past_cutoff(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from patch_vendor import patch_original_timestamps
+    from hindsight_api.engine.retain import fact_extraction
+    from pathlib import Path
+
+    source = Path(fact_extraction.__file__).read_text()
+    fixture = tmp_path / "extraction.py"
+    fixture.write_text(source)
+    patch_original_timestamps(fixture)
+    patch_original_timestamps(fixture)  # Safe to apply to an already patched image.
+    start = fixture.read_text().index("def _add_temporal_offsets(")
+    end = fixture.read_text().index("\ndef _apply_default_observation_scopes", start)
+    namespace = {
+        "__name__": fact_extraction.__name__,
+        "__package__": fact_extraction.__package__,
+        "ExtractedFactType": object,
+        "RetainContent": object,
+        "timedelta": timedelta,
+        "SECONDS_PER_FACT": 0.01,
+    }
+    exec(compile(fixture.read_text()[start:end], str(fixture), "exec"), namespace)
+    cutoff = datetime(2026, 11, 9, 23, 59, 59, 999000, tzinfo=timezone.utc)
+    facts = [
+        SimpleNamespace(
+            metadata={}, mentioned_at=cutoff, occurred_start=None, occurred_end=None
+        ),
+        SimpleNamespace(
+            metadata={"source_kind": "original"},
+            mentioned_at=cutoff,
+            occurred_start=None,
+            occurred_end=None,
+        ),
+        SimpleNamespace(
+            metadata={"source_kind": "journal"},
+            mentioned_at=cutoff,
+            occurred_start=None,
+            occurred_end=None,
+        ),
+    ]
+    namespace["_add_temporal_offsets"](facts, [])
+    assert facts[1].mentioned_at == cutoff
+    assert facts[2].mentioned_at == cutoff + timedelta(seconds=0.02)

@@ -42,10 +42,28 @@ def patch_http_errors(path):
     path.write_text(source[:start] + safe + source[end:])
 
 
+def patch_original_timestamps(path):
+    source = path.read_text()
+    anchor = """    for i, fact in enumerate(facts):
+        # Use absolute position across all facts"""
+    replacement = """    for i, fact in enumerate(facts):
+        # Kioku originals already carry exact source timestamps. Artificial ordering
+        # offsets can push an original beyond an as-of cutoff; provenance supplies order.
+        if (fact.metadata or {}).get("source_kind") == "original":
+            continue
+        # Use absolute position across all facts"""
+    if replacement in source:
+        return
+    if source.count(anchor) != 1:
+        raise RuntimeError("Pinned Hindsight timestamp patch no longer matches")
+    path.write_text(source.replace(anchor, replacement))
+
+
 if __name__ == "__main__":
     spec = importlib.util.find_spec("hindsight_api")
     root = Path(spec.submodule_search_locations[0])
     patch(root / "engine/memory_engine.py")
+    patch_original_timestamps(root / "engine/retain/fact_extraction.py")
     http = root / "api/http.py"
     if "# Kioku originals can contain credentials:" not in http.read_text():
         patch_http_errors(http)
