@@ -1,5 +1,6 @@
 """Official Hindsight provider interface, using Kioku's scoped subscription bridge."""
 
+import json
 from contextlib import asynccontextmanager
 
 import httpx
@@ -64,11 +65,12 @@ class KiokuSubscription(LLMInterface):
             response.raise_for_status()
             payload = response.json()
         text = payload["text"]
-        content = (
-            response_format.model_validate_json(text)
-            if response_format is not None and not skip_validation
-            else text
-        )
+        if response_format is None:
+            content = text
+        elif skip_validation:
+            content = json.loads(text)
+        else:
+            content = response_format.model_validate_json(text)
         native_usage = payload.get("usage") or {}
         cached = native_usage.get("cache_read_tokens", 0)
         inputs = (

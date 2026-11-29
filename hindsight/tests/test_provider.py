@@ -49,6 +49,12 @@ def test_structured_output_bank_and_usage(monkeypatch):
         assert result.content.facts == ["known"]
         assert result.usage.total_tokens == 20
         assert result.usage.cached_tokens == 3
+        raw = await provider.call(
+            [{"role": "user", "content": "task"}],
+            response_format=Facts,
+            skip_validation=True,
+        )
+        assert raw.content == {"facts": ["known"]}
         await provider.cleanup()
 
     asyncio.run(run())
