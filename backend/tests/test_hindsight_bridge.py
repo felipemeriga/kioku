@@ -91,6 +91,8 @@ def test_bank_grant_binds_owner_folder_schema_and_subscription(client):
         assert kwargs["operation"] == "hindsight_memory"
         assert kwargs["judge_schema"] == {"type": "object"}
         assert kwargs["tools"] is None
+        assert "Extract every dated decision." in kwargs["system"]
+        assert all(message["role"] != "system" for message in kwargs["messages"])
         return SimpleNamespace(
             content=[SimpleNamespace(text='{"facts":[]}')],
             execution=SimpleNamespace(usage=None),
@@ -105,7 +107,10 @@ def test_bank_grant_binds_owner_folder_schema_and_subscription(client):
             },
             json={
                 "bank_id": "pilot",
-                "messages": [{"role": "user", "content": "task"}],
+                "messages": [
+                    {"role": "system", "content": "Extract every dated decision."},
+                    {"role": "user", "content": "task"},
+                ],
                 "response_schema": {"type": "object"},
             },
         )
