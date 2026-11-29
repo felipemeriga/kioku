@@ -16,7 +16,7 @@ services:
     volumes:
       - ${EMBEDDING_CACHE_DIR:?private embedding cache directory required}:/embedding-cache
       - models:/root/.cache/huggingface:ro
-    mem_limit: 1536m
+    mem_limit: 2g
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
   hindsight:
@@ -26,6 +26,9 @@ services:
     container_name: kioku-hindsight
     hostname: kioku-hindsight
     env_file: ${HINDSIGHT_ENV_FILE:?private Hindsight configuration required}
+    environment:
+      HINDSIGHT_API_EMBEDDINGS_QUERY_PREFIX: "query: "
+      HINDSIGHT_API_EMBEDDINGS_PASSAGE_PREFIX: "passage: "
     networks: [kioku]
     ports: ["127.0.0.1:8888:8888"]
     volumes:

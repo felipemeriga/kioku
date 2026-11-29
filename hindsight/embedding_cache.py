@@ -56,15 +56,17 @@ class EmbeddingCache:
                 MODEL_ID, revision=REVISION, local_files_only=True
             )
         vectors = []
-        for offset in range(0, len(texts), 4):
+        for offset in range(0, len(texts), 1):
             tokens = self.tokenizer(
-                texts[offset : offset + 4],
+                texts[offset : offset + 1],
                 padding=True,
                 truncation=True,
                 max_length=512,
                 return_tensors="np",
             )
             names = {entry.name for entry in self.session.get_inputs()}
+            if "token_type_ids" in names and "token_type_ids" not in tokens:
+                tokens["token_type_ids"] = np.zeros_like(tokens["input_ids"])
             hidden = self.session.run(
                 None, {key: value for key, value in tokens.items() if key in names}
             )[0]

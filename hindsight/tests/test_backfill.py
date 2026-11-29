@@ -119,3 +119,30 @@ def test_fallback_never_commits_partial_or_invalid_embeddings(tmp_path, vectors)
     with pytest.raises(ValueError):
         cache.encode(["passage: x"])
     assert cache.db.execute("SELECT count(*) FROM embeddings").fetchone()[0] == 0
+
+
+def test_onnx_fallback_supplies_required_zero_token_types(tmp_path):
+    from types import SimpleNamespace
+
+    cache = EmbeddingCache(make_cache(tmp_path / "cache.sqlite"))
+
+    class Session:
+        def get_inputs(self):
+            return [
+                SimpleNamespace(name=name)
+                for name in ["input_ids", "attention_mask", "token_type_ids"]
+            ]
+
+        def run(self, _, feed):
+            assert set(feed) == {"input_ids", "attention_mask", "token_type_ids"}
+            assert not feed["token_type_ids"].any()
+            return [np.ones((1, 3, 384), dtype=np.float32)]
+
+    cache.session = Session()
+    cache.tokenizer = lambda *args, **kwargs: {
+        "input_ids": np.ones((1, 3), dtype=np.int64),
+        "attention_mask": np.ones((1, 3), dtype=np.int64),
+    }
+    vectors = cache.fallback(["query: example"])
+    assert len(vectors) == 1
+    assert np.isclose(np.linalg.norm(vectors[0]), 1)

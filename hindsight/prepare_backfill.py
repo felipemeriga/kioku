@@ -159,6 +159,7 @@ def prepare(root):
                 key = session["id"] + "-" + day
                 if key not in files:
                     files[key] = (output / ("original-" + key + ".jsonl")).open("w")
+                position = 0
                 for index, piece in enumerate(pieces):
                     metadata = {
                         "source_kind": "original",
@@ -170,6 +171,8 @@ def prepare(root):
                         "source_object_sha256": obj["sha256"],
                         "source_recorded_at": event["event_at"] or "",
                         "part": str(index),
+                        "char_start": str(position),
+                        "char_length": str(len(piece)),
                         "role": event["role"],
                         "event_type": event["event_type"],
                         "evidence_url": f"https://kioku.merigafy.com/folders/{source['folder']}/agent-sessions/{session['id']}?event={event['event_id']}",
@@ -185,6 +188,7 @@ def prepare(root):
                         "tags": ["source:original", "session:" + session["id"]],
                     }
                     files[key].write(json.dumps(item, ensure_ascii=False) + "\n")
+                    position += len(piece)
             if counts["native_records"] % 1000 < obj["descriptor"].get(
                 "record_count", 0
             ):

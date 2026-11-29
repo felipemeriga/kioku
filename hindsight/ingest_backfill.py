@@ -40,6 +40,21 @@ def import_requests(paths, kind, batch_size=512):
                 yield sha, doc_id, [dict(item, document_id=doc_id) for item in items]
 
 
+def poll_operation(client, path):
+    """Retry only safe status reads across a brief pilot restart."""
+    for attempt in range(24):
+        try:
+            response = client.get(path)
+            if response.status_code not in {502, 503, 504}:
+                response.raise_for_status()
+                return response.json()
+        except httpx.TransportError:
+            if attempt == 23:
+                raise
+        time.sleep(5)
+    raise RuntimeError("Operation status unavailable after bounded retries")
+
+
 def ingest(root, kind, limit=None, batch_size=2048):
     if batch_size < 1:
         raise ValueError("Batch size must be positive")
@@ -65,7 +80,6 @@ def ingest(root, kind, limit=None, batch_size=2048):
             "retain_extraction_mode": "concise" if kind == "journal" else "chunks",
             "retain_chunk_size": 12000 if kind == "journal" else 24000,
             "enable_observations": False,  # Restore journal consolidation after bulk admission.
-            "retain_chunk_batch_size": 100 if kind == "journal" else 512,
             "retain_mission": mission,
             "reflect_mission": mission,
         }
@@ -188,9 +202,9 @@ def ingest(root, kind, limit=None, batch_size=2048):
             )
             start = time.monotonic()
             while True:
-                response = client.get(f"/v1/default/banks/{bank}/operations/{op_id}")
-                response.raise_for_status()
-                operation = response.json()
+                operation = poll_operation(
+                    client, f"/v1/default/banks/{bank}/operations/{op_id}"
+                )
                 status = operation["status"]
                 if status in {"completed", "failed", "cancelled"}:
                     db.execute(

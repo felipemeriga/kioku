@@ -44,10 +44,17 @@ def annotate(root):
             continue
         path = root / "planned" / document["file"]
         temporary = path.with_suffix(".updated")
+        current = None
+        position = 0
         with path.open() as original, temporary.open("w") as updated:
             for line in original:
                 item = json.loads(line)
                 identity = item["metadata"]["source_event_id"]
+                if identity != current:
+                    current, position = identity, 0
+                item["metadata"]["char_start"] = str(position)
+                item["metadata"]["char_length"] = str(len(item["content"]))
+                position += len(item["content"])
                 item["metadata"]["source_truncated"] = str(identity in flags).lower()
                 if identity in flags:
                     seen.add(identity)
@@ -64,7 +71,7 @@ def annotate(root):
         raise ValueError(
             "Canonical truncation flags disagree with parsed source coverage"
         )
-    plan["projection_version"] = 2
+    plan["projection_version"] = 3
     (root / "plan.json").write_text(json.dumps(plan))
     print(json.dumps({"annotated_upstream_truncated_events": len(seen)}), flush=True)
 
