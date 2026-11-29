@@ -330,7 +330,11 @@ def process_job(sb, job):
         # check its status and re-submit that SAME identity only if absent.
         update(sb, job, operation_id=operation, document_ids=[document])
         response = c.get(path + "/operations/" + operation)
-        if response.status_code == 404:
+        # Hindsight 1.3 also represents a missing durable operation as HTTP 200
+        # with status=not_found. Polling that response forever never admits it.
+        if response.status_code == 404 or (
+            response.is_success and response.json().get("status") == "not_found"
+        ):
             response = c.post(
                 path + "/memories",
                 json={

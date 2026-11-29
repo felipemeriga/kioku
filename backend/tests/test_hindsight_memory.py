@@ -394,3 +394,46 @@ def test_semantic_source_selection_keeps_historical_cutoff_authoritative(
         memory_sources=sources,
     )
     assert call.call_args.kwargs == {"originals": originals, "journals": journals}
+
+
+def test_journal_hints_cover_each_retrieved_day_before_repeating_a_day(monkeypatch):
+    db = Database()
+    days = ["2026-11-20", "2026-11-21", "2026-11-22"]
+    facts = []
+    for day in days:
+        db.rows["agent_journal_days"].append(
+            dict(user_id=OWNER, folder_id=FOLDER, journal_date=day, content_sha256=SHA)
+        )
+        facts.append(
+            {
+                "type": "world",
+                "text": "experiment status changed",
+                "metadata": {
+                    "source_kind": "journal",
+                    "folder_id": FOLDER,
+                    "journal_date": day,
+                    "source_sha256": SHA,
+                },
+            }
+        )
+        for index in range(2):
+            db.rows["agent_journal_search_entries"].append(
+                dict(
+                    user_id=OWNER,
+                    folder_id=FOLDER,
+                    journal_date=day,
+                    entry_id=f"{day}-{index}",
+                    captured_at=day + "T12:00:00Z",
+                    session_id="native",
+                    agent="codex",
+                    title="experiment status",
+                    summary="experiment report",
+                    body="status changed",
+                )
+            )
+    monkeypatch.setattr(memory, "candidates", lambda *a, **kw: (facts, {"status": "ready"}))
+    result = memory.discover(db, OWNER, {FOLDER: "repo"}, "experiment status", None, None, "UTC")
+    hints = result["journal_hints"]
+    assert [h["journal_date"] for h in hints[:3]] == days
+    assert len(hints) == 4
+    assert len({h["entry_id"] for h in hints}) == 4

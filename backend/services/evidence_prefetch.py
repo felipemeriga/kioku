@@ -270,6 +270,7 @@ def prefetch(question, user_timezone, execute, *, filename=None, folders=(), rep
     session = re.search(r"\bsession\s+([a-z0-9][a-z0-9_.:-]{6,179})", question, re.I)
     if session:
         args["session"] = session[1]
+    semantic_fallback = False
     if (
         not overview
         and args["query"].strip()
@@ -277,8 +278,10 @@ def prefetch(question, user_timezone, execute, *, filename=None, folders=(), rep
     ):
         from services.hindsight_memory import configured
 
+        enabled = configured()
+        semantic_fallback = enabled and "as_of" not in args
         args.update(
-            strategy="semantic" if configured() else "journal_guided",
+            strategy="semantic" if enabled and not semantic_fallback else "journal_guided",
             memory_sources="originals" if "as_of" in args else "journals",
             evidence_mode="cached_preview",
         )
@@ -294,6 +297,16 @@ def prefetch(question, user_timezone, execute, *, filename=None, folders=(), rep
         return {"status": "error", "code": "invalid_history_result"}
 
     first = decoded(run("search_agent_history", args))
+    # Reuse a strongly reranked report without adding semantic latency to an
+    # already answered topic lookup. Weak/absent lexical matches still take the
+    # semantic path. Historical cutoffs never use this revisable-report shortcut.
+    strong_report = first.get("status") == "ok" and any(
+        isinstance(hint.get("rerank_score"), (int, float)) and hint["rerank_score"] >= 0.5
+        for hint in first.get("journal_hints", [])
+    )
+    if semantic_fallback and not strong_report:
+        args = {**args, "strategy": "semantic"}
+        first = decoded(run("search_agent_history", args))
     pages.append(first)
     # An overview can cover many session-days. Fetch bounded pages here instead
     # of spending a model round deciding to press Next for every ten days.
