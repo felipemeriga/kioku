@@ -146,3 +146,25 @@ def test_onnx_fallback_supplies_required_zero_token_types(tmp_path):
     vectors = cache.fallback(["query: example"])
     assert len(vectors) == 1
     assert np.isclose(np.linalg.norm(vectors[0]), 1)
+
+
+def test_lost_or_transient_admission_replays_exact_same_source_identity(monkeypatch):
+    import httpx
+    from ingest_backfill import post_source
+
+    monkeypatch.setattr("ingest_backfill.time.sleep", lambda delay: None)
+    requests = []
+
+    def respond(request):
+        requests.append(json.loads(request.content))
+        return httpx.Response(503 if len(requests) < 3 else 200, json={"success": True})
+
+    payload = {
+        "items": [{"document_id": "immutable-source-hash", "content": "source"}],
+        "async": False,
+    }
+    with httpx.Client(
+        transport=httpx.MockTransport(respond), base_url="http://private"
+    ) as client:
+        assert post_source(client, "/memories", json=payload).json()["success"]
+    assert requests == [payload, payload, payload]

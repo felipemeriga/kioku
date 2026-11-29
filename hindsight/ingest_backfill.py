@@ -55,6 +55,21 @@ def poll_operation(client, path):
     raise RuntimeError("Operation status unavailable after bounded retries")
 
 
+def post_source(client, path, **kwargs):
+    """Replay only immutable source/operation identities after transient failures."""
+    for attempt in range(6):
+        try:
+            response = client.post(path, **kwargs)
+            if response.status_code not in {429, 500, 502, 503, 504} or attempt == 5:
+                response.raise_for_status()
+                return response
+        except httpx.TransportError:
+            if attempt == 5:
+                raise
+        time.sleep(min(2**attempt, 30))
+    raise RuntimeError("Source admission unavailable after bounded retries")
+
+
 def ingest(root, kind, limit=None, batch_size=2048, start_document=1):
     if batch_size < 1 or start_document < 1:
         raise ValueError("Batch size and start document must be positive")
@@ -135,7 +150,8 @@ def ingest(root, kind, limit=None, batch_size=2048, start_document=1):
                     ),
                     flush=True,
                 )
-                response = client.post(
+                response = post_source(
+                    client,
                     f"/v1/default/banks/{bank}/memories",
                     json={
                         "items": items,
@@ -170,7 +186,8 @@ def ingest(root, kind, limit=None, batch_size=2048, start_document=1):
                 )
                 continue
             # The operation ID makes a lost admission response safe to retry.
-            response = client.post(
+            response = post_source(
+                client,
                 f"/v1/default/banks/{bank}/memories",
                 json={
                     "items": items,
