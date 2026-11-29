@@ -195,6 +195,15 @@ await db.exec(
     "utf8",
   ),
 );
+await db.exec(
+  fs.readFileSync(
+    new URL(
+      "../../../supabase/migrations/20261129005000_memory_source_metadata_indexes.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
 const matchingVectors = (
   await db.query(`
   WITH docs(v) AS (
