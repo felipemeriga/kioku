@@ -290,7 +290,10 @@ def process_job(sb, job):
         if item is None:
             obsolete(c, path, sb, job)
             return
-        document = "kioku-journal-" + job["source_identity"] + "-" + job["source_sha"][:16]
+        document = (
+            job.get("document_ids")
+            or ["kioku-journal-" + job["source_identity"] + "-" + job["source_sha"][:16]]
+        )[0]
         operation = job.get("operation_id") or str(uuid5(NAMESPACE_URL, bank + "/" + document))
         # Persist the native identity before admission. After a lost response,
         # check its status and re-submit that SAME identity only if absent.
