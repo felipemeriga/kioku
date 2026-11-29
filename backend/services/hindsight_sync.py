@@ -267,7 +267,23 @@ def obsolete(c, path, sb, job):
         response = c.delete(path + "/operations/" + job["operation_id"])
         if response.status_code not in {404, 409}:
             response.raise_for_status()
-    delete_documents(c, path, job.get("document_ids") or [])
+    documents = job.get("document_ids") or []
+    delete_documents(c, path, documents)
+    for document in documents:
+        sb.table("hindsight_purge_jobs").upsert(
+            {
+                "resource_key": "document:"
+                + (job.get("bank_id") or path.rsplit("/", 1)[-1])
+                + ":"
+                + document,
+                "bank_id": job.get("bank_id") or path.rsplit("/", 1)[-1],
+                "document_id": document,
+                "requested_at": datetime.now(timezone.utc).isoformat(),
+                "completed_at": None,
+                "error_code": None,
+            },
+            on_conflict="resource_key",
+        ).execute()
     update(sb, job, status="obsolete", lease_until=None, error_code=None)
 
 
