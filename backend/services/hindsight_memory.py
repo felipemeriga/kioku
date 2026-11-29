@@ -69,6 +69,7 @@ def candidates(user_id, scope, query, after, before, *, originals=True, journals
             "types": ["world", "experience"],
             "budget": "low",
             "max_tokens": 2000,
+            "include": {"entities": None},
         }
         if kind == "journal" and os.getenv("HINDSIGHT_INCLUDE_OBSERVATIONS") == "true":
             body["types"].append("observation")
