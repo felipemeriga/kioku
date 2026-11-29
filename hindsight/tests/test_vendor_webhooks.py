@@ -120,8 +120,11 @@ def test_original_timestamps_are_not_shifted_past_cutoff(tmp_path):
             metadata={}, mentioned_at=cutoff, occurred_start=None, occurred_end=None
         ),
         SimpleNamespace(
-            metadata={"source_kind": "original"},
-            mentioned_at=cutoff,
+            metadata={
+                "source_kind": "original",
+                "source_recorded_at": cutoff.isoformat(),
+            },
+            mentioned_at=cutoff + timedelta(hours=1),
             occurred_start=None,
             occurred_end=None,
         ),

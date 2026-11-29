@@ -50,6 +50,9 @@ def patch_original_timestamps(path):
         # Kioku originals already carry exact source timestamps. Artificial ordering
         # offsets can push an original beyond an as-of cutoff; provenance supplies order.
         if (fact.metadata or {}).get("source_kind") == "original":
+            recorded_at = fact.metadata.get("source_recorded_at")
+            if recorded_at:
+                fact.mentioned_at = parse_datetime_flexible(recorded_at)
             continue
         # Use absolute position across all facts"""
     if replacement in source:
