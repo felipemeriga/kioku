@@ -420,6 +420,45 @@ def test_semantic_prefetch_avoids_raw_bank_latency_except_for_historical_cutoffs
         "UTC",
         lambda name, args: json.dumps({"matches": [], "journal_hints": []}),
     )
-    args = calls[0]["input"]
+    args = calls[-1]["input"]
     assert args["strategy"] == "semantic"
     assert args["memory_sources"] == source
+
+
+def test_strong_reranked_journal_report_avoids_an_unnecessary_semantic_round(monkeypatch):
+    monkeypatch.setattr("services.hindsight_memory.configured", lambda: True)
+    report = {
+        "status": "ok",
+        "originals_searched": False,
+        "matches": [],
+        "journal_hints": [{"rerank_score": 0.89, "source_kind": "journal_report"}],
+    }
+    evidence, calls = prefetch(
+        "Have we tried stable consumer groups?", "UTC", lambda name, args: json.dumps(report)
+    )
+    assert len(calls) == 1
+    assert calls[0]["input"]["strategy"] == "journal_guided"
+    assert json.loads(evidence)["pages"] == [report]
+
+
+@pytest.mark.parametrize("score", [0.1, None, "0.9"])
+def test_weak_or_unranked_reports_do_not_block_semantic_recall(monkeypatch, score):
+    monkeypatch.setattr("services.hindsight_memory.configured", lambda: True)
+    weak = {
+        "status": "ok",
+        "originals_searched": False,
+        "journal_hints": [{"rerank_score": score}],
+        "matches": [],
+    }
+    semantic = {
+        "status": "ok",
+        "originals_searched": False,
+        "journal_hints": [{"source_kind": "journal_report", "title": "semantic hit"}],
+    }
+
+    def execute(name, args):
+        return json.dumps(weak if args["strategy"] == "journal_guided" else semantic)
+
+    evidence, calls = prefetch("Have we tried a similar approach?", "UTC", execute)
+    assert [c["input"]["strategy"] for c in calls] == ["journal_guided", "semantic"]
+    assert json.loads(evidence)["pages"] == [semantic]
