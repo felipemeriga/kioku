@@ -354,10 +354,11 @@ export function HistorySearchResults({
               not verify execution or deployment.
             </Typography>
             {query.data.journal_hints.map((hint) => {
-              const day = new Date(hint.captured_at).toLocaleDateString(
-                "en-CA",
-                { timeZone: timezone },
-              );
+              const day =
+                hint.journal_date ??
+                new Date(hint.captured_at).toLocaleDateString("en-CA", {
+                  timeZone: timezone,
+                });
               return (
                 <article className="history-search-card" key={hint.entry_id}>
                   <Typography sx={{ fontWeight: 600 }}>{hint.title}</Typography>

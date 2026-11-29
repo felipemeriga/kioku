@@ -364,4 +364,5 @@ def test_older_journal_report_remains_discoverable_without_an_original_archive(m
     assert hint["summary_excerpt"] == "Reported investigation\n\nReported DST check"
     assert not hint["originals_available"] and hint["archive_session_ids"] == []
     assert hint["session_id"] == "old-native"
+    assert hint["journal_date"] == "2026-10-30"
     assert result["matches"] == []

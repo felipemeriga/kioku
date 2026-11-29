@@ -370,6 +370,7 @@ def discover(sb, user_id, scope, query, after, before, tz, *, as_of=None, sessio
                     "archive_session_ids": [row["id"] for row in archive],
                     "originals_available": bool(archive),
                     "entry_id": entry["entry_id"],
+                    "journal_date": day,
                     "native_session_id": entry["session_id"],
                     "agent": entry["agent"],
                     "title": entry["title"],
