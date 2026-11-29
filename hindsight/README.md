@@ -16,7 +16,7 @@ Run `annotate_backfill.py /backfill` with the backend environment when source tr
 
 Original requests use bounded synchronous batches because Hindsight rejects repeated document IDs in async admission. The batch size is part of the document identity. A SQLite checkpoint marks a batch complete only after the native service acknowledges every item; interrupted batches can be replayed against that exact source hash. Journals poll their durable native operations until terminal success. Never infer completion from admission or process existence.
 
-During bulk admission, new derived journal observations are paused. Journal fact extraction, entity resolution and native graph links still run. Restore journal `enable_observations=true` after source admission; consolidation is a separate derived-data process, not proof that source ingestion completed. Originals keep observations disabled.
+Derived observations remain disabled by default, including after bulk admission. Journal fact extraction, entity resolution and native graph links still run. Enable observation consolidation separately only after validating its cost and provenance; consolidation is not proof that source ingestion completed. Product recall uses attributed source facts and canonical originals, not generated observation text.
 
 ## Exact-model bulk acceleration
 
@@ -43,3 +43,11 @@ Apply the Hindsight source-outbox and journal-coalescing migrations before enabl
 Repository History offers **Meaning** search; Status displays the canonical source inventory and a **Sync memory** action. MCP uses `search_agent_history(strategy="semantic")` and expands its signed references through `read_agent_evidence`. Native candidates never override current owner, hash, parser revision, character range or timestamp checks. Journal reports remain attributed hints. Historical `as_of` queries search originals instead of revisable journal summaries. Fanout is bounded to two indexed repositories and explicitly reports incomplete coverage; narrow the repository for specific questions.
 
 Derived observations are excluded from product recall by default. The optional provenance-only observation path is gated by `HINDSIGHT_INCLUDE_OBSERVATIONS=true`; it expands source facts and never quotes a generated observation as original evidence. Source facts still use Hindsight's semantic, keyword, entity graph and temporal retrieval paths.
+
+## Production sanity checks
+
+The validated recall profile uses `HINDSIGHT_API_RERANKER_MAX_CANDIDATES_LOW=32` and `HINDSIGHT_API_BM25_MAX_QUERY_TERMS=4`. The latter retains IDF-selected terms for the native keyword arm while the complete question still drives semantic search and reranking. Re-run the source cases when changing these settings; source-hit counts are not answer-accuracy scores. The puck-gap case accepts the original backtest day as well as the later merge day and checks both the five-second rule and six expected outages.
+
+Keep background write deadlines separate from interactive recall deadlines. Hindsight 1.3 probes banks through `GET /v1/default/banks/{bank}/config`; a missing durable operation can return HTTP 200 with `status=not_found`. The worker must admit that same operation identity rather than poll it indefinitely. Verify a newly queued journal reaches native completion, not merely that the worker is running.
+
+Chat can reuse a strongly reranked journal report before semantic fallback. Weak or unranked matches still use Hindsight; historical knowledge cutoffs remain original-only. Explicit semantic MCP calls support `memory_sources=all|journals|originals`. Check canonical journal navigation, signed original links, a historical cutoff and a negative question in the authenticated product UI after release.
