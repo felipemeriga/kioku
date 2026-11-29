@@ -59,6 +59,11 @@ def technical_terms(query):
         and any(c.isalpha() for c in w)
         and (w.isupper() or "_" in w or any(c.isdigit() for c in w))
     }
+    # Users and agents write the same pull request as PR468, PR 468 or PR #468.
+    # Do not make the compact spelling an unmatched exact code identifier.
+    pull_requests = re.findall(r"\b(?:pr|pull[\s-]+request)\s*#?\s*(\d{1,10})\b", query, re.I)
+    identifiers.difference_update("pr" + number for number in pull_requests)
+    identifiers.update(pull_requests)
     identifiers.update(re.findall(r"(?<!\w)#(\d{1,10})\b", query))
     return sorted(identifiers)
 

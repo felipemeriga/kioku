@@ -1590,3 +1590,16 @@ def test_memory_outage_does_not_turn_into_a_claim_that_no_work_happened():
     assert result["semantic_memory"]["fallback"] == "unavailable"
     assert not result["coverage_complete"]
     assert "no conclusion" in result["interpretation"]
+
+
+@pytest.mark.parametrize("reference", ["PR468", "pr468", "PR 468", "PR #468", "pull request 468"])
+def test_pull_request_reference_spellings_share_the_numeric_identifier(reference):
+    from services.agent_memory import technical_terms
+
+    assert technical_terms("What was the status of " + reference + "?") == ["468"]
+
+
+def test_pr_prefix_inside_a_code_identifier_is_preserved():
+    from services.agent_memory import technical_terms
+
+    assert technical_terms("Check mypr468 and pr468_suffix") == ["mypr468", "pr468_suffix"]
