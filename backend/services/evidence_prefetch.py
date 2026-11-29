@@ -10,7 +10,7 @@ from dateutil.parser import isoparse
 
 MONTHS = {name.lower(): i for i, name in enumerate(calendar.month_name) if name}
 MONTH_PATTERN = "|".join(MONTHS)
-CUTOFF = r"as of|before|by the end of|by end of|by|até"
+CUTOFF = r"as of|before|by the end of|by end of|at the end of|at end of|by|até"
 ISO_DATE = r"\d{4}-\d{2}-\d{2}"
 PORTUGUESE_YESTERDAY_RANGE = r"(?:de|entre) ontem (?:pra|para|a|até|e) hoje"
 CLOCK = r"\d{2}:\d{2}(?::\d{2}(?:\.\d{1,6})?)?"
@@ -18,6 +18,12 @@ EXACT_CUTOFF = re.compile(
     rf"\b({CUTOFF})\s+({ISO_DATE})(?:T|\s+(?:at\s+(?:exactly\s+)?|às\s+)?)"
     rf"({CLOCK})(?:\s*(Z|UTC|[+-]\d{{2}}:?\d{{2}})(?![\w/]))?"
     rf"(?![\w:+-]|\.\d)(?:\s+(?:in|em)\s+([a-z_]+(?:/[a-z_+-]+)+))?",
+    re.I,
+)
+
+NAMED_CLOCK_CUTOFF = re.compile(
+    rf"\b(at|before|by|as of)\s+({CLOCK})\s*(UTC|Z|[+-]\d{{2}}:?\d{{2}})"
+    rf"\s+on\s+({MONTH_PATTERN})\s+(\d{{1,2}}),?\s+(\d{{4}})\b",
     re.I,
 )
 
@@ -55,8 +61,17 @@ def history_question(question):
         low,
     ):
         return False
+    dated_status = (
+        re.search(r"\b(?:19|20)\d{2}\b", low)
+        and re.search(rf"\b(?:{CUTOFF}|at)\b", low)
+        and re.search(
+            r"\b(?:merged|deployed|promoted|tracked|reached|rollout|rollback|status|version|image)\b",
+            low,
+        )
+    )
     return bool(
-        re.search(
+        dated_status
+        or re.search(
             r"\b(?:recorded work|agent history|original session|previous attempts?"
             r"|past sessions?)\b"
             r"|\b(?:did|have|had|were)\s+(?:we|i|you)\b"
@@ -79,6 +94,18 @@ def date_filters(question, timezone, now=None):
     """Resolve only explicit years or relative periods; incident mentions are not filters."""
     zone = ZoneInfo(timezone)
     today = (now or datetime.now(zone)).astimezone(zone).date()
+    named_clock = NAMED_CLOCK_CUTOFF.search(question)
+    if named_clock:
+        marker, clock, offset, month, day, year = named_clock.groups()
+        try:
+            parsed_day = date(int(year), MONTHS[month.lower()], int(day))
+            stamp = f"{parsed_day.isoformat()}T{clock}{'Z' if offset.upper() == 'UTC' else offset}"
+            instant = isoparse(stamp)
+            if marker.lower() == "before":
+                instant -= timedelta(microseconds=1)
+            return {"as_of": instant.isoformat()}
+        except (ValueError, OverflowError):
+            return {}  # Invalid explicit date must not become a wider, guessed window.
     cutoff = EXACT_CUTOFF.search(question)
     if cutoff:
         marker, day, clock, offset, named_zone = cutoff.groups()
@@ -163,7 +190,10 @@ def date_filters(question, timezone, now=None):
         rf"\bby\s+(?:{ISO_DATE}|(?:{MONTH_PATTERN})\s+\d{{1,2}}|yesterday|today)\b",
         low,
     )
-    if re.search(r"\b(?:as of|by the end of|by end of|até)\b", low) or by_date:
+    if (
+        re.search(r"\b(?:as of|by the end of|by end of|at the end of|at end of|até)\b", low)
+        or by_date
+    ):
         return {"as_of": end.isoformat()}
     return {"from_date": start.isoformat(), "through_date": end.isoformat()}
 

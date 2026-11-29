@@ -29,6 +29,10 @@ NOW = datetime(2026, 11, 9, 2, tzinfo=timezone.utc)  # Still Sunday in São Paul
         ("Summarize earlier experiments from the agent records", True),
         ("What did the documentation say about memory?", False),
         ("Where is ChargeService defined?", False),
+        ("By the end of November 16, 2026, which image was tracked for prod?", True),
+        ("At 17:20 UTC on November 13, 2026, was this image already deployed?", True),
+        ("What does the deployment manual say about image tags as of November 13, 2026?", False),
+        ("How are image versions defined?", False),
         ("How does the ingestion pipeline work?", False),
         ("When later sessions discussed the October incident, was its cause proven?", True),
     ],
@@ -50,6 +54,16 @@ def test_source_intent(question, expected):
         ),
         ("Work from November 2–6, 2026", {"from_date": "2026-11-02", "through_date": "2026-11-06"}),
         ("What did we know by the end of November 5, 2026?", {"as_of": "2026-11-05"}),
+        ("At the end of November 13, 2026, which image was tracked?", {"as_of": "2026-11-13"}),
+        (
+            "At 17:20 UTC on November 13, 2026, was it deployed?",
+            {"as_of": "2026-11-13T17:20:00+00:00"},
+        ),
+        (
+            "Before 17:20 -0300 on November 13, 2026, was it deployed?",
+            {"as_of": "2026-11-13T17:19:59.999999-03:00"},
+        ),
+        ("At 17:20 UTC on November 31, 2026, was it deployed?", {}),
         (
             "By November 20, 2026, had we already worked on the second assister on NHL goals?",
             {"as_of": "2026-11-20"},
