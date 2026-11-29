@@ -361,7 +361,7 @@ def test_older_journal_report_remains_discoverable_without_an_original_archive(m
     result = memory.discover(db, OWNER, {FOLDER: "repo"}, "DST", None, None, "UTC")
     hint = result["journal_hints"][0]
     assert hint["source_kind"] == "journal_report"
-    assert hint["summary_excerpt"] == "Reported DST check"
+    assert hint["summary_excerpt"] == "Reported investigation\n\nReported DST check"
     assert not hint["originals_available"] and hint["archive_session_ids"] == []
     assert hint["session_id"] == "old-native"
     assert result["matches"] == []

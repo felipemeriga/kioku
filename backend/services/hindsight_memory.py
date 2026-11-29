@@ -332,7 +332,11 @@ def discover(sb, user_id, scope, query, after, before, tz, *, as_of=None, sessio
             )
         )
         entries.sort(
-            key=lambda entry: len(terms & set(lexical_terms([entry["body"]]))), reverse=True
+            key=lambda entry: len(
+                terms
+                & set(lexical_terms([entry["title"], entry.get("summary") or "", entry["body"]]))
+            ),
+            reverse=True,
         )
         for entry in entries[:2]:
             if entry["entry_id"] in seen_entries or not within(entry["captured_at"], after, before):
@@ -368,7 +372,9 @@ def discover(sb, user_id, scope, query, after, before, tz, *, as_of=None, sessio
                     "native_session_id": entry["session_id"],
                     "agent": entry["agent"],
                     "title": entry["title"],
-                    "summary_excerpt": entry["body"][:2500],
+                    "summary_excerpt": "\n\n".join(
+                        text for text in [entry.get("summary"), entry["body"]] if text
+                    )[:2500],
                     "captured_at": entry["captured_at"],
                     "follow_up_as_of": datetime.now(timezone.utc).isoformat(),
                 }
