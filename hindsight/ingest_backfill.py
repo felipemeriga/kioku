@@ -55,6 +55,19 @@ def poll_operation(client, path):
     raise RuntimeError("Operation status unavailable after bounded retries")
 
 
+def wire_item(item):
+    # Hindsight rejects whitespace-only strings. JSON string encoding preserves
+    # every source character reversibly; provenance offsets still refer to the
+    # unmodified Kioku original, never this transport representation.
+    if isinstance(item.get("content"), str) and not item["content"].strip():
+        return dict(
+            item,
+            content=json.dumps(item["content"], ensure_ascii=False),
+            metadata=dict(item["metadata"], source_content_encoding="json-string"),
+        )
+    return item
+
+
 def post_source(client, path, **kwargs):
     """Replay only immutable source/operation identities after transient failures."""
     for attempt in range(6):
@@ -154,7 +167,7 @@ def ingest(root, kind, limit=None, batch_size=2048, start_document=1):
                     client,
                     f"/v1/default/banks/{bank}/memories",
                     json={
-                        "items": items,
+                        "items": [wire_item(item) for item in items],
                         "async": False,
                     },
                 )

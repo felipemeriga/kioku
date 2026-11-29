@@ -1,6 +1,7 @@
 """Durable derived-memory sync on the existing worker; source publication never waits."""
 
 import asyncio
+import json
 import logging
 from datetime import datetime, timedelta, timezone
 from threading import Lock
@@ -211,7 +212,7 @@ def original_items(sb, job):
         for part, (start, piece) in enumerate(text_parts(event["_content"])):
             items.append(
                 {
-                    "content": piece,
+                    "content": piece if piece.strip() else json.dumps(piece, ensure_ascii=False),
                     "timestamp": event["event_at"],
                     "context": (
                         f"Original conversation: {event['role']} {event['event_type']}. "
@@ -229,6 +230,7 @@ def original_items(sb, job):
                         "role": event["role"],
                         "event_type": event["event_type"],
                         "part": str(part),
+                        "source_content_encoding": "text" if piece.strip() else "json-string",
                         "char_start": str(start),
                         "char_length": str(len(piece)),
                         "source_truncated": str(bool(event.get("source_truncated"))).lower(),

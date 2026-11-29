@@ -168,3 +168,21 @@ def test_lost_or_transient_admission_replays_exact_same_source_identity(monkeypa
     ) as client:
         assert post_source(client, "/memories", json=payload).json()["success"]
     assert requests == [payload, payload, payload]
+
+
+def test_whitespace_only_original_fragments_have_a_reversible_wire_encoding():
+    from ingest_backfill import wire_item
+
+    content = "\n\t  \u2003\r\n"
+    item = {
+        "content": content,
+        "metadata": {"char_start": "440", "char_length": str(len(content))},
+    }
+    encoded = wire_item(item)
+    assert encoded["content"].strip()
+    assert json.loads(encoded["content"]) == content
+    assert encoded["metadata"]["source_content_encoding"] == "json-string"
+    assert encoded["metadata"]["char_length"] == str(len(content))
+    assert item["content"] == content
+    ordinary = {"content": "ordinary original", "metadata": {}}
+    assert wire_item(ordinary) is ordinary
