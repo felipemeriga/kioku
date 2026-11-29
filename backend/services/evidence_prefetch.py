@@ -379,8 +379,11 @@ def prefetch(question, user_timezone, execute, *, filename=None, folders=(), rep
             "pages": pages,
             "expanded_evidence": expansions,
             "interpretation": (
-                "Dates on journal bodies are capture dates; cumulative session titles "
-                "are not day facts. Original record time differs from described incident time. "
+                "Dates on journal bodies are capture dates; cumulative session titles and "
+                "overviews are not day facts. A later overview beside an earlier proposal "
+                "can describe progress over time rather than a contradiction. Verify dated "
+                "originals before assigning an outcome to a point in time. "
+                "Original record time differs from described incident time. "
                 "Reports are not deployment proof. Follow remaining pages or references for "
                 "concrete gaps; never claim no record from a partial search."
             ),
