@@ -5,12 +5,46 @@ from unittest.mock import patch
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from jsonschema import ValidationError, validate
 
 from routes.hindsight import router
+from services.ai.contracts import completion_schema, completion_text
 from services.ai.scope import current_scope
 
 OWNER = "00000000-0000-0000-0000-000000000001"
 FOLDER = "00000000-0000-0000-0000-000000000002"
+
+
+@pytest.mark.parametrize("operation", ["hindsight_memory", "eval_judge"])
+def test_nested_pydantic_schema_references_survive_completion_envelope(operation):
+    schema = {
+        "type": "object",
+        "properties": {"fact": {"$ref": "#/$defs/Fact"}},
+        "required": ["fact"],
+        "$defs": {
+            "Fact": {
+                "type": "object",
+                "properties": {"text": {"type": "string"}},
+                "required": ["text"],
+            }
+        },
+    }
+    envelope = {
+        "schema_version": 1,
+        "outcome": "completed",
+        "data": {"value": {"fact": {"text": "grounded"}}},
+        "missing_inputs": [],
+        "failure": None,
+        "warnings": [],
+    }
+    wire_schema = completion_schema(operation, judge_schema=schema)
+    validate(envelope, wire_schema)
+    assert json.loads(completion_text(operation, envelope, judge_schema=schema)) == {
+        "fact": {"text": "grounded"},
+    }
+    envelope["data"]["value"]["fact"]["text"] = 123
+    with pytest.raises(ValidationError):
+        validate(envelope, wire_schema)
 
 
 @pytest.fixture

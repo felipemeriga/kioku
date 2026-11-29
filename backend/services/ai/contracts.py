@@ -91,7 +91,12 @@ def completion_schema(operation: str, *, judge_schema: dict | None = None) -> di
         "required": list(properties),
         "additionalProperties": False,
     }
-    return completion_envelope(data)
+    envelope = completion_envelope(data)
+    if judge_schema is not None and "$defs" in judge_schema:
+        # Pydantic references are rooted at the JSON document. Embedding its
+        # schema under data.value must not strand #/$defs/... below that field.
+        envelope["$defs"] = judge_schema["$defs"]
+    return envelope
 
 
 def completion_envelope(data_schema: dict) -> dict:
