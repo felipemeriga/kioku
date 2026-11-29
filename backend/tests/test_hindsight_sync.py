@@ -118,3 +118,14 @@ def test_daily_payload_preserves_every_entry_and_deduplicates_only_identical_ses
     for entry in entries:
         assert f"Journal entry {entry['entry_id']};" in content
         assert entry["body"] in content
+
+
+@pytest.mark.parametrize("status", [200, 404])
+def test_bank_probe_uses_supported_config_endpoint(monkeypatch, status):
+    client = Mock()
+    client.get.return_value = response(status)
+    client.put.return_value = response()
+    monkeypatch.setattr(sync, "client", lambda: client)
+    sync.ensure_bank("test-bank", "journal")
+    client.get.assert_called_once_with("/v1/default/banks/test-bank/config")
+    assert client.put.call_count == (1 if status == 404 else 0)

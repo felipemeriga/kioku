@@ -38,7 +38,7 @@ def update(sb, job, **values):
 def ensure_bank(bank, kind):
     c = client()
     path = "/v1/default/banks/" + quote(bank, safe="")
-    existing = c.get(path)
+    existing = c.get(path + "/config")
     if existing.status_code == 200:
         return
     existing.raise_for_status() if existing.status_code != 404 else None

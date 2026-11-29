@@ -406,3 +406,20 @@ def test_prefetch_uses_discovery_for_a_cutoff_overview_question():
 
     _, calls = prefetch("As of 2026-11-21, what did we work on?", "UTC", execute)
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "cutoff,source", [("", "journals"), (" as of 2026-11-26T23:00:00Z", "originals")]
+)
+def test_semantic_prefetch_avoids_raw_bank_latency_except_for_historical_cutoffs(
+    monkeypatch, cutoff, source
+):
+    monkeypatch.setattr("services.hindsight_memory.configured", lambda: True)
+    _, calls = prefetch(
+        "Have we tried stable consumer groups?" + cutoff,
+        "UTC",
+        lambda name, args: json.dumps({"matches": [], "journal_hints": []}),
+    )
+    args = calls[0]["input"]
+    assert args["strategy"] == "semantic"
+    assert args["memory_sources"] == source

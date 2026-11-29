@@ -124,7 +124,20 @@ def candidates(user_id, scope, query, after, before, *, originals=True, journals
     }
 
 
-def discover(sb, user_id, scope, query, after, before, tz, *, as_of=None, session=None, limit=10):
+def discover(
+    sb,
+    user_id,
+    scope,
+    query,
+    after,
+    before,
+    tz,
+    *,
+    as_of=None,
+    session=None,
+    limit=10,
+    memory_sources="all",
+):
     from services.agent_memory import encode_reference, lexical_terms, provenance, recorded_local
 
     selected_scope = scope
@@ -151,7 +164,15 @@ def discover(sb, user_id, scope, query, after, before, tz, *, as_of=None, sessio
             )
             if fid in indexed
         }
-    facts, coverage = candidates(user_id, selected_scope, query, after, before, journals=not as_of)
+    facts, coverage = candidates(
+        user_id,
+        selected_scope,
+        query,
+        after,
+        before,
+        originals=bool(as_of) or memory_sources != "journals",
+        journals=not as_of and memory_sources != "originals",
+    )
     coverage["scope_limited"] = coverage.get("scope_limited", False) or len(selected_scope) < len(
         scope
     )
@@ -370,6 +391,7 @@ def discover(sb, user_id, scope, query, after, before, tz, *, as_of=None, sessio
                     "archive_session_ids": [row["id"] for row in archive],
                     "originals_available": bool(archive),
                     "entry_id": entry["entry_id"],
+                    "journal_date": day,
                     "native_session_id": entry["session_id"],
                     "agent": entry["agent"],
                     "title": entry["title"],

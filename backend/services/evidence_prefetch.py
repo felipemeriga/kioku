@@ -279,6 +279,7 @@ def prefetch(question, user_timezone, execute, *, filename=None, folders=(), rep
 
         args.update(
             strategy="semantic" if configured() else "journal_guided",
+            memory_sources="originals" if "as_of" in args else "journals",
             evidence_mode="cached_preview",
         )
     pages = []

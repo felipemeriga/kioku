@@ -9,6 +9,14 @@ from fastapi import HTTPException
 from services.agent_memory import STOP, read_memory, search_memory
 
 SEARCH_PROPERTIES = {
+    "memory_sources": {
+        "type": "string",
+        "enum": ["all", "journals", "originals"],
+        "description": (
+            "Semantic discovery sources. Journals are fast topic discovery; verify outcomes "
+            "against originals. Historical cutoffs always use originals."
+        ),
+    },
     "strategy": {
         "type": "string",
         "enum": ["original", "journal_guided", "semantic"],

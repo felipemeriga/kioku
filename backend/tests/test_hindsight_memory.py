@@ -364,4 +364,33 @@ def test_older_journal_report_remains_discoverable_without_an_original_archive(m
     assert hint["summary_excerpt"] == "Reported investigation\n\nReported DST check"
     assert not hint["originals_available"] and hint["archive_session_ids"] == []
     assert hint["session_id"] == "old-native"
+    assert hint["journal_date"] == "2026-10-30"
     assert result["matches"] == []
+
+
+@pytest.mark.parametrize(
+    "sources,cutoff,originals,journals",
+    [
+        ("journals", None, False, True),
+        ("originals", None, True, False),
+        ("all", None, True, True),
+        ("journals", "2026-11-20", True, False),
+    ],
+)
+def test_semantic_source_selection_keeps_historical_cutoff_authoritative(
+    monkeypatch, sources, cutoff, originals, journals
+):
+    call = Mock(return_value=([], {"status": "ready"}))
+    monkeypatch.setattr(memory, "candidates", call)
+    memory.discover(
+        Database(),
+        OWNER,
+        {FOLDER: "repo"},
+        "question",
+        None,
+        None,
+        "UTC",
+        as_of=cutoff,
+        memory_sources=sources,
+    )
+    assert call.call_args.kwargs == {"originals": originals, "journals": journals}

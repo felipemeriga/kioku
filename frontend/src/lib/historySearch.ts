@@ -39,6 +39,7 @@ export type HistorySearchResponse = {
     title: string;
     summary_excerpt: string;
     captured_at: string;
+    journal_date?: string;
     originals_available?: boolean;
   }[];
   matches?: {
@@ -54,7 +55,11 @@ export type HistorySearchResponse = {
     requires_evidence_read?: boolean;
     source_truncated?: boolean;
   }[];
-  semantic_memory?: { status: string; scope_limited?: boolean };
+  semantic_memory?: {
+    status: string;
+    scope_limited?: boolean;
+    fallback?: string;
+  };
   sessions: HistorySearchSession[];
   total_sessions: number;
   total_entries: number;
