@@ -32,7 +32,7 @@ def transport(url, key):
     return httpx.Client(
         base_url=url.rstrip("/"),
         headers={"Authorization": "Bearer " + key},
-        timeout=httpx.Timeout(8, connect=1),
+        timeout=httpx.Timeout(20, connect=1),
         limits=httpx.Limits(max_connections=8),
     )
 
@@ -70,7 +70,7 @@ def candidates(user_id, scope, query, after, before, *, originals=True, journals
             "budget": "low",
             "max_tokens": 2000,
         }
-        if kind == "journal":
+        if kind == "journal" and os.getenv("HINDSIGHT_INCLUDE_OBSERVATIONS") == "true":
             body["types"].append("observation")
             body["include"] = {"entities": None, "source_facts": {"max_tokens": 2500}}
         if after and before:
@@ -231,7 +231,7 @@ def discover(sb, user_id, scope, query, after, before, tz, *, as_of=None, sessio
                 continue
         except (ValueError, TypeError, KeyError):
             continue
-        key = (event["session_id"], event["event_id"], start)
+        key = (event["folder_id"], event["event_id"], start)
         if key in seen:
             continue
         seen.add(key)
@@ -303,7 +303,7 @@ def discover(sb, user_id, scope, query, after, before, tz, *, as_of=None, sessio
         if not current or current[0]["content_sha256"] != meta.get("source_sha256"):
             continue
         entries = (
-            sb.table("agent_journal_entries")
+            sb.table("agent_journal_search_entries")
             .select("entry_id,session_id,agent,title,summary,body,captured_at")
             .eq("user_id", user_id)
             .eq("folder_id", fid)

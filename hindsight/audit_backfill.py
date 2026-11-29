@@ -32,6 +32,7 @@ def audit(root):
     digest = None
     part = 0
     chunks = 0
+    char_offset = 0
 
     def finish():
         if current is not None:
@@ -66,10 +67,17 @@ def audit(root):
             event = metadata["source_event_id"]
             if event != current:
                 finish()
-                current, digest, part = event, hashlib.sha256(), 0
+                current, digest, part, char_offset = event, hashlib.sha256(), 0, 0
             assert int(metadata["part"]) == part
             assert metadata["source_object_sha256"] in objects
             assert metadata["source_truncated"] in {"true", "false"}
+            assert int(metadata["char_start"]) == char_offset, (
+                "Broken original character offset"
+            )
+            assert int(metadata["char_length"]) == len(item["content"]), (
+                "Wrong fragment length"
+            )
+            char_offset += len(item["content"])
             digest.update(item["content"].encode())
             part += 1
             chunks += 1

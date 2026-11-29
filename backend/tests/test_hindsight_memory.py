@@ -90,7 +90,7 @@ class Database:
                 }
             ],
             "agent_journal_days": [],
-            "agent_journal_entries": [],
+            "agent_journal_search_entries": [],
         }
 
     def table(self, name):
@@ -287,6 +287,7 @@ def test_dynamic_subscription_bank_requires_actual_repository_ownership(monkeypa
 
 
 def test_observations_only_navigate_to_their_provenance_not_generated_claims(monkeypatch):
+    monkeypatch.setenv("HINDSIGHT_INCLUDE_OBSERVATIONS", "true")
     monkeypatch.setenv("HINDSIGHT_URL", "http://private")
     monkeypatch.setenv("HINDSIGHT_API_KEY", "synthetic")
     source = {

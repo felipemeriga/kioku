@@ -80,7 +80,7 @@ def journal_item(sb, job):
     entries = []
     for offset in range(0, 100_000, 1000):
         page = (
-            sb.table("agent_journal_entries")
+            sb.table("agent_journal_search_entries")
             .select("entry_id,agent,session_id,captured_at,title,summary,body")
             .eq("user_id", job["user_id"])
             .eq("folder_id", job["folder_id"])
