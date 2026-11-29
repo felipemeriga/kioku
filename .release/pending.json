@@ -1,23 +1,75 @@
 {
-  "source_sha": "6240affadb9f3d8528385182cd0aea95eddea2be",
+  "source_sha": "a7fe69b4b28c81d5c3803425f57c4f94e77fcdba",
   "release_branch": "main",
   "versions": {
-    "hindsight": "0.1.3"
+    "backend": "0.3.143",
+    "cli": "0.8.46",
+    "frontend": "0.5.75",
+    "hindsight": "0.1.4",
+    "mcp": "0.3.143",
+    "mihari": "0.3.69",
+    "tsukai": "0.1.35"
   },
   "release_levels": {
-    "hindsight": "patch"
+    "backend": "patch",
+    "cli": "patch",
+    "frontend": "patch",
+    "hindsight": "patch",
+    "mcp": "patch",
+    "mihari": "patch",
+    "tsukai": "patch"
   },
   "major": false,
   "images": [
     {
+      "package": "backend",
+      "version": "0.3.143",
+      "image": "felipemeriga1/kioku-backend",
+      "context": "backend",
+      "dockerfile": "backend/Dockerfile",
+      "tag": "0.3.143-a7fe69b4b28c"
+    },
+    {
+      "package": "frontend",
+      "version": "0.5.75",
+      "image": "felipemeriga1/kioku-frontend",
+      "context": "frontend",
+      "dockerfile": "frontend/Dockerfile",
+      "tag": "0.5.75-a7fe69b4b28c"
+    },
+    {
       "package": "hindsight",
-      "version": "0.1.3",
+      "version": "0.1.4",
       "image": "felipemeriga1/kioku-hindsight",
       "context": ".",
       "dockerfile": "hindsight/Dockerfile",
-      "tag": "0.1.3-6240affadb9f"
+      "tag": "0.1.4-a7fe69b4b28c"
+    },
+    {
+      "package": "mcp",
+      "version": "0.3.143",
+      "image": "felipemeriga1/kioku-mcp",
+      "context": "backend",
+      "dockerfile": "backend/Dockerfile.mcp",
+      "tag": "0.3.143-a7fe69b4b28c"
+    },
+    {
+      "package": "mihari",
+      "version": "0.3.69",
+      "image": "felipemeriga1/kioku-mihari",
+      "context": ".",
+      "dockerfile": "mihari/Dockerfile",
+      "tag": "0.3.69-a7fe69b4b28c"
+    },
+    {
+      "package": "tsukai",
+      "version": "0.1.35",
+      "image": "felipemeriga1/kioku-tsukai",
+      "context": "tsukai",
+      "dockerfile": "tsukai/Dockerfile",
+      "tag": "0.1.35-a7fe69b4b28c"
     }
   ],
-  "cli": false,
+  "cli": true,
   "cloud_directory": "mihari"
 }
