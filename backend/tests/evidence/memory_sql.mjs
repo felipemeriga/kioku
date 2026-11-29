@@ -4,110 +4,179 @@ const require = createRequire(import.meta.url);
 const { PGlite } = require(process.env.PGLITE_MODULE || "@electric-sql/pglite");
 const db = new PGlite();
 await db.exec(
-  `CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY); CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; CREATE TABLE folders(id uuid PRIMARY KEY,user_id uuid,kind text); CREATE SCHEMA storage; CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint);`
+  `CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid PRIMARY KEY); CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql AS $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; CREATE TABLE folders(id uuid PRIMARY KEY,user_id uuid,kind text); CREATE SCHEMA storage; CREATE TABLE storage.buckets(id text PRIMARY KEY,name text,public boolean,file_size_limit bigint);`,
 );
 await db.exec(
-  "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon,authenticated;"
+  "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO anon,authenticated;",
 );
 await db.exec(
   fs.readFileSync(
     new URL(
       "../../../supabase/migrations/20261105090000_agent_evidence.sql",
-      import.meta.url
+      import.meta.url,
     ),
-    "utf8"
-  )
+    "utf8",
+  ),
 );
 await db.exec(
   fs.readFileSync(
     new URL(
       "../../../supabase/migrations/20261105100000_agent_evidence_empty_attachments.sql",
-      import.meta.url
+      import.meta.url,
     ),
-    "utf8"
-  )
+    "utf8",
+  ),
 );
 await db.exec(
   fs.readFileSync(
     new URL(
       "../../../supabase/migrations/20261105103000_agent_evidence_rpc_privileges.sql",
-      import.meta.url
+      import.meta.url,
     ),
-    "utf8"
-  )
+    "utf8",
+  ),
 );
 
 await db.exec(
   fs.readFileSync(
     new URL(
       "../../../supabase/migrations/20261109090000_agent_memory_recall.sql",
-      import.meta.url
+      import.meta.url,
     ),
-    "utf8"
-  )
+    "utf8",
+  ),
 );
 await db.exec(
   fs.readFileSync(
     new URL(
       "../../../supabase/migrations/20261109110000_memory_relevance.sql",
-      import.meta.url
+      import.meta.url,
     ),
-    "utf8"
-  )
+    "utf8",
+  ),
 );
 await db.exec(
   fs.readFileSync(
     new URL(
       "../../../supabase/migrations/20261109120000_memory_latest_order.sql",
-      import.meta.url
+      import.meta.url,
     ),
-    "utf8"
-  )
+    "utf8",
+  ),
 );
 await db.exec(
   fs.readFileSync(
     new URL(
       "../../../supabase/migrations/20261109130000_memory_escape_tokens.sql",
-      import.meta.url
+      import.meta.url,
     ),
-    "utf8"
-  )
+    "utf8",
+  ),
 );
 // Keep the prior implementation only in this isolated fixture to prove parity.
-const baseline = (await db.query(`SELECT pg_get_functiondef(
+const baseline = (
+  await db.query(`SELECT pg_get_functiondef(
   'search_agent_memory_v2(uuid,uuid[],text[],timestamptz,timestamptz,text,text,integer,integer,text[],text)'::regprocedure
-) body`)).rows[0].body;
-await db.exec(baseline.replace("public.search_agent_memory_v2(", "public.memory_search_baseline("));
-await db.exec(fs.readFileSync(new URL(
-  "../../../supabase/migrations/20261119120000_memory_search_custom_plan.sql",
-  import.meta.url
-), "utf8"));
+) body`)
+).rows[0].body;
+await db.exec(
+  baseline.replace(
+    "public.search_agent_memory_v2(",
+    "public.memory_search_baseline(",
+  ),
+);
+await db.exec(
+  fs.readFileSync(
+    new URL(
+      "../../../supabase/migrations/20261119120000_memory_search_custom_plan.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
 // Compare the scalar plan with the previous deployed search as well.
-const customPlan = (await db.query(`SELECT pg_get_functiondef(
+const customPlan = (
+  await db.query(`SELECT pg_get_functiondef(
   'search_agent_memory_v2(uuid,uuid[],text[],timestamptz,timestamptz,text,text,integer,integer,text[],text)'::regprocedure
-) body`)).rows[0].body;
-await db.exec(customPlan.replace("public.search_agent_memory_v2(", "public.memory_search_custom_plan("));
-await db.exec(fs.readFileSync(new URL(
-  "../../../supabase/migrations/20261127130000_memory_search_scalar_query.sql",
-  import.meta.url
-), "utf8"));
-const identifierPlan = (await db.query(`SELECT pg_get_functiondef(
+) body`)
+).rows[0].body;
+await db.exec(
+  customPlan.replace(
+    "public.search_agent_memory_v2(",
+    "public.memory_search_custom_plan(",
+  ),
+);
+await db.exec(
+  fs.readFileSync(
+    new URL(
+      "../../../supabase/migrations/20261127130000_memory_search_scalar_query.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
+const identifierPlan = (
+  await db.query(`SELECT pg_get_functiondef(
   'search_agent_memory_v2(uuid,uuid[],text[],timestamptz,timestamptz,text,text,integer,integer,text[],text)'::regprocedure
-) body`)).rows[0].body;
-await db.exec(identifierPlan.replace("public.search_agent_memory_v2(", "public.memory_search_identifier_plan("));
-await db.exec(fs.readFileSync(new URL(
-  "../../../supabase/migrations/20261127132000_memory_search_index_terms.sql",
-  import.meta.url
-), "utf8"));
-const widthPlan = (await db.query(`SELECT pg_get_functiondef(
+) body`)
+).rows[0].body;
+await db.exec(
+  identifierPlan.replace(
+    "public.search_agent_memory_v2(",
+    "public.memory_search_identifier_plan(",
+  ),
+);
+await db.exec(
+  fs.readFileSync(
+    new URL(
+      "../../../supabase/migrations/20261127132000_memory_search_index_terms.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
+const widthPlan = (
+  await db.query(`SELECT pg_get_functiondef(
   'search_agent_memory_v2(uuid,uuid[],text[],timestamptz,timestamptz,text,text,integer,integer,text[],text)'::regprocedure
-) body`)).rows[0].body;
-await db.exec(widthPlan.replace("public.search_agent_memory_v2(", "public.memory_search_width_plan("));
-await db.exec(fs.readFileSync(new URL(
-  "../../../supabase/migrations/20261127153031_memory_search_wide_scoring.sql",
-  import.meta.url
-), "utf8"));
-const matchingVectors = (await db.query(`
+) body`)
+).rows[0].body;
+await db.exec(
+  widthPlan.replace(
+    "public.search_agent_memory_v2(",
+    "public.memory_search_width_plan(",
+  ),
+);
+await db.exec(
+  fs.readFileSync(
+    new URL(
+      "../../../supabase/migrations/20261127153031_memory_search_wide_scoring.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
+const scoringPlan = (
+  await db.query(`SELECT pg_get_functiondef(
+  'search_agent_memory_v2(uuid,uuid[],text[],timestamptz,timestamptz,text,text,integer,integer,text[],text)'::regprocedure
+) body`)
+).rows[0].body;
+await db.exec(
+  scoringPlan.replace(
+    "public.search_agent_memory_v2(",
+    "public.memory_search_scoring_plan(",
+  ),
+);
+await db.exec(
+  fs.readFileSync(
+    new URL(
+      "../../../supabase/migrations/20261129003000_memory_search_planning.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
+const matchingVectors = (
+  await db.query(`
   WITH docs(v) AS (
     VALUES ($$'alpha':1A,6B 'beta':2D 'alpha_beta':4D$$::tsvector),
            ($$'memória':1A 'operação':6B$$::tsvector),
@@ -122,16 +191,21 @@ const matchingVectors = (await db.query(`
       'camelCase','the','31','docs wrapper','memória','operação','arquivo','nohit']) t
   )
   SELECT bool_and((v@@q)=(strip(v)@@q)) AS identical FROM docs CROSS JOIN queries
-`)).rows[0].identical;
-if (!matchingVectors) throw Error("stripping positions changed plain boolean term matches");
-const identicalVectors = (await db.query(`
+`)
+).rows[0].identical;
+if (!matchingVectors)
+  throw Error("stripping positions changed plain boolean term matches");
+const identicalVectors = (
+  await db.query(`
   SELECT bool_and(v = (v || ''::tsvector)) AS identical
   FROM unnest(ARRAY[
     ''::tsvector, 'bare'::tsvector, $$'word':3A,7B 'other':1$$::tsvector,
     $$'word':2,3A,5D 'alpha':1C 'omega':10$$::tsvector
   ]) v
-`)).rows[0].identical;
-if (!identicalVectors) throw Error("detaching a chunk vector changed its positions or weights");
+`)
+).rows[0].identical;
+if (!identicalVectors)
+  throw Error("detaching a chunk vector changed its positions or weights");
 const owner = "11111111-1111-4111-8111-111111111111",
   other = "11111111-1111-4111-8111-111111111112";
 const first = "22222222-2222-4222-8222-222222222222",
@@ -142,9 +216,13 @@ await db.query("INSERT INTO folders VALUES($1,$3,'repo'),($2,$3,'repo')", [
   second,
   owner,
 ]);
-const invoke = async (name, args) => (await db.query(
-  `SELECT ${name}(${args.map((_, i) => "$" + (i + 1)).join(",")}) value`, args
-)).rows[0].value;
+const invoke = async (name, args) =>
+  (
+    await db.query(
+      `SELECT ${name}(${args.map((_, i) => "$" + (i + 1)).join(",")}) value`,
+      args,
+    )
+  ).rows[0].value;
 const call = async (name, args) => {
   const result = await invoke(name, args);
   if (name === "search_agent_memory_v2") {
@@ -152,13 +230,21 @@ const call = async (name, args) => {
     const deployed = await invoke("memory_search_custom_plan", args);
     const identifier = await invoke("memory_search_identifier_plan", args);
     const width = await invoke("memory_search_width_plan", args);
-    if (JSON.stringify(deployed) !== JSON.stringify(result) ||
-        JSON.stringify(identifier) !== JSON.stringify(result) ||
-        JSON.stringify(width) !== JSON.stringify(result))
+    const scoring = await invoke("memory_search_scoring_plan", args);
+    if (
+      JSON.stringify(scoring) !== JSON.stringify(result) ||
+      JSON.stringify(deployed) !== JSON.stringify(result) ||
+      JSON.stringify(identifier) !== JSON.stringify(result) ||
+      JSON.stringify(width) !== JSON.stringify(result)
+    )
       throw Error("indexed memory search changed RPC output");
-    const normalize = (value) => ({ ...value, matches: value.matches.map(
-      (row) => ({ ...row, matched_terms: [...row.matched_terms].sort() })
-    ) });
+    const normalize = (value) => ({
+      ...value,
+      matches: value.matches.map((row) => ({
+        ...row,
+        matched_terms: [...row.matched_terms].sort(),
+      })),
+    });
     if (JSON.stringify(normalize(before)) !== JSON.stringify(normalize(result)))
       throw Error("optimized memory search changed results");
   }
@@ -254,7 +340,7 @@ const search = (
   session = null,
   order = "chronological",
   limit = 20,
-  offset = 0
+  offset = 0,
 ) =>
   call("search_agent_memory", [
     user,
@@ -301,7 +387,7 @@ r = await search(
   null,
   "latest",
   1,
-  0
+  0,
 );
 if (r.matches[0].record_sequence !== 3 || !r.has_more)
   throw Error("latest pagination");
@@ -364,16 +450,28 @@ if (!r.unmatched_identifiers.includes("unknown_symbol"))
   throw Error("identifier miss was hidden");
 // Both execution paths retain exact order and metadata across the size boundary.
 for (const eventCount of [32767, 32768]) {
-  await db.query("UPDATE agent_evidence_sessions SET event_count=$2 WHERE id=$1", [a, eventCount]);
+  await db.query(
+    "UPDATE agent_evidence_sessions SET event_count=$2 WHERE id=$1",
+    [a, eventCount],
+  );
   await search2(["sdk", "archive", "archive", "GOMEMLIMIT", "unknown_symbol"], {
     ids: ["sdk", "gomemlimit", "unknown_symbol"],
     before: "2026-11-07T03:00:00Z",
   });
   await search2(["sdk", "archive"], { session: "01prefix-f", order: "latest" });
+  await search2(["archive"], {
+    session: "01prefix-f",
+    before: "2026-11-07T03:00:00Z",
+  });
+  await search2(["archive", "sdk"], {
+    session: "01prefix-f",
+    before: "2026-11-07T03:00:00Z",
+  });
   await search2(["", null]);
 }
 // Qualify the width guard using only projected vector metadata.
-await db.query(`
+await db.query(
+  `
   INSERT INTO agent_memory_chunks
     (session_id,event_id,object_id,user_id,folder_id,char_start,char_length,lexemes)
   SELECT source.session_id,source.event_id,source.object_id,source.user_id,source.folder_id,
@@ -382,18 +480,36 @@ await db.query(`
   CROSS JOIN (SELECT to_tsvector('simple','archive '||string_agg(md5(i::text),' ')) lexemes
               FROM generate_series(1,80) i) wide
   CROSS JOIN generate_series(1,4096) n
-`, [a]);
-const qualifying = (await db.query(`
+`,
+  [a],
+);
+const qualifying = (
+  await db.query(
+    `
   SELECT count(*)::integer AS count FROM agent_memory_chunks WHERE session_id=$1
   AND (pg_column_size(lexemes)>=2048 OR pg_column_compression(lexemes) IS NOT NULL)
-`, [a])).rows[0].count;
-if (qualifying !== 4096) throw Error("large-search width fixture did not reach the threshold");
-await search2(["sdk", "archive", "unknown_symbol"], { ids: ["unknown_symbol"] });
-await db.query("DELETE FROM agent_memory_chunks WHERE session_id=$1 AND char_start=24096", [a]);
-await search2(["sdk", "archive", "unknown_symbol"], { ids: ["unknown_symbol"] });
-await db.query("DELETE FROM agent_memory_chunks WHERE session_id=$1 AND char_start>20000", [a]);
+`,
+    [a],
+  )
+).rows[0].count;
+if (qualifying !== 4096)
+  throw Error("large-search width fixture did not reach the threshold");
+await search2(["sdk", "archive", "unknown_symbol"], {
+  ids: ["unknown_symbol"],
+});
+await db.query(
+  "DELETE FROM agent_memory_chunks WHERE session_id=$1 AND char_start=24096",
+  [a],
+);
+await search2(["sdk", "archive", "unknown_symbol"], {
+  ids: ["unknown_symbol"],
+});
+await db.query(
+  "DELETE FROM agent_memory_chunks WHERE session_id=$1 AND char_start>20000",
+  [a],
+);
 await db.exec(
-  "GRANT USAGE ON SCHEMA public,auth TO authenticated; SET ROLE authenticated;"
+  "GRANT USAGE ON SCHEMA public,auth TO authenticated; SET ROLE authenticated;",
 );
 await db.query("SELECT set_config('request.jwt.claim.sub',$1,false)", [other]);
 if ((await db.query("SELECT * FROM agent_memory_chunks")).rows.length)
@@ -407,14 +523,14 @@ for (const signature of [
   const p = (
     await db.query(
       "SELECT has_function_privilege('anon',$1,'EXECUTE') a,has_function_privilege('authenticated',$1,'EXECUTE') b,has_function_privilege('service_role',$1,'EXECUTE') s",
-      [signature]
+      [signature],
     )
   ).rows[0];
   if (p.a || p.b || !p.s) throw Error("memory RPC privileges");
 }
 await db.query(
   "UPDATE agent_evidence_objects SET memory_index_version=1 WHERE session_id=$1",
-  [a]
+  [a],
 );
 let upgrade = await call("search_agent_memory_v2", [
   owner,
@@ -443,11 +559,11 @@ for (const term of ["mongodb", "clock", "gomemlimit", "nmongodb", "nclock"]) {
   const result = await search(owner, [first], [term]);
   if (
     !result.matches.some(
-      (row) => row.char_start === 9000 && row.char_length === escaped.length
+      (row) => row.char_start === 9000 && row.char_length === escaped.length,
     )
   )
     throw Error(
-      "escape normalization lost a word or changed the original span: " + term
+      "escape normalization lost a word or changed the original span: " + term,
     );
 }
 upgrade = await call("search_agent_memory_v2", [
@@ -468,7 +584,7 @@ if (upgrade.index_pending_objects !== 0)
 const version = (
   await db.query(
     "SELECT memory_index_version FROM agent_evidence_objects WHERE session_id=$1",
-    [a]
+    [a],
   )
 ).rows[0].memory_index_version;
 if (version !== 2)
@@ -481,26 +597,26 @@ await db.exec(
   fs.readFileSync(
     new URL(
       "../../../supabase/migrations/20261109150000_memory_overview.sql",
-      import.meta.url
+      import.meta.url,
     ),
-    "utf8"
-  )
+    "utf8",
+  ),
 );
 await db.exec(
   fs.readFileSync(
     new URL(
       "../../../supabase/migrations/20261109221000_memory_overview_index_coverage.sql",
-      import.meta.url
+      import.meta.url,
     ),
-    "utf8"
-  )
+    "utf8",
+  ),
 );
 await db.query(
   `INSERT INTO agent_journal_search_entries VALUES
  ($1,$2,'journal-only','codex','title','early report','2026-11-06T02:00:00Z','early'),
  ($1,$2,'journal-only','codex','title','late correction','2026-11-06T04:00:00Z','late'),
  ($3,$2,'foreign','codex','title','private','2026-11-06T02:00:00Z','foreign')`,
-  [owner, first, other]
+  [owner, first, other],
 );
 let overview = await call("agent_memory_overview", [
   owner,
@@ -537,7 +653,7 @@ if (
   throw Error("overview session/time boundary");
 await db.query(
   "UPDATE agent_evidence_objects SET indexed_parser_version=0 WHERE session_id=$1",
-  [a]
+  [a],
 );
 const pendingOverview = await call("agent_memory_overview", [
   owner,
@@ -551,7 +667,7 @@ if (pendingOverview.index_pending_objects !== 1)
   throw Error("unparsed captured originals reported complete");
 await db.query(
   "UPDATE agent_evidence_objects SET indexed_parser_version=1 WHERE session_id=$1",
-  [a]
+  [a],
 );
 overview = await call("agent_memory_overview", [
   other,
@@ -581,6 +697,6 @@ if (
 )
   throw Error("memory projection survived erase");
 console.log(
-  "Memory SQL: deep original spans, partial publication, dates, scopes, pagination, RLS and erasure passed"
+  "Memory SQL: deep original spans, partial publication, dates, scopes, pagination, RLS and erasure passed",
 );
 await db.close();
