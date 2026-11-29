@@ -32,11 +32,12 @@ def job(monkeypatch):
     )
 
 
+@pytest.mark.parametrize("missing_status", [404, 200])
 def test_admission_intent_is_saved_before_native_post_and_lost_ack_reuses_identity(
-    job, monkeypatch
+    job, monkeypatch, missing_status
 ):
     client = Mock()
-    client.get.return_value = response(404)
+    client.get.return_value = response(missing_status, status="not_found")
     calls = []
     sync.update.side_effect = lambda *args, **kwargs: calls.append(kwargs)
 
