@@ -1,8 +1,8 @@
 {
-  "source_sha": "d7a308fafe45dfb611c48259901b78d234c3170f",
+  "source_sha": "6240affadb9f3d8528385182cd0aea95eddea2be",
   "release_branch": "main",
   "versions": {
-    "hindsight": "0.1.2"
+    "hindsight": "0.1.3"
   },
   "release_levels": {
     "hindsight": "patch"
@@ -11,11 +11,11 @@
   "images": [
     {
       "package": "hindsight",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "image": "felipemeriga1/kioku-hindsight",
       "context": ".",
       "dockerfile": "hindsight/Dockerfile",
-      "tag": "0.1.2-d7a308fafe45"
+      "tag": "0.1.3-6240affadb9f"
     }
   ],
   "cli": false,
