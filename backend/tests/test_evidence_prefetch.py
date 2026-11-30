@@ -40,6 +40,7 @@ NOW = datetime(2026, 11, 9, 2, tzinfo=timezone.utc)  # Still Sunday in São Paul
             True,
         ),
         ("Have we verified that fix?", True),
+        ("By the end of November 11, 2026, had our shutdown change landed?", True),
         ("What does rollback() do?", False),
         ("How does the ingestion pipeline work?", False),
         ("When later sessions discussed the October incident, was its cause proven?", True),

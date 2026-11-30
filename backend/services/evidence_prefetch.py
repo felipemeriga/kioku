@@ -65,7 +65,7 @@ def history_question(question):
         re.search(r"\b(?:19|20)\d{2}\b", low)
         and re.search(rf"\b(?:{CUTOFF}|at|on|em)\b", low)
         and re.search(
-            r"\b(?:merged|deployed|deployment|promoted|promotion|tracked|reached"
+            r"\b(?:merged|landed|deployed|deployment|promoted|promotion|tracked|reached"
             r"|rollout|rollback|reverted|removed|status|version|image|artifact|tag)\b",
             low,
         )
