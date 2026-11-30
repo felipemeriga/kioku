@@ -5,12 +5,20 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from postgrest.exceptions import APIError
 
 from services.ai.chat import acknowledge_committed_turn
 from services.ai.scope import ExecutionScope
 
 
-def run_ack(*, during_ack=None, persisted_overrides=None, message_id="saved"):
+def run_ack(
+    *,
+    during_ack=None,
+    persisted_overrides=None,
+    message_id="saved",
+    usage_error=None,
+    usage_writes=None,
+):
     turn = {
         "id": "turn",
         "owner_id": "owner",
@@ -43,6 +51,10 @@ def run_ack(*, during_ack=None, persisted_overrides=None, message_id="saved"):
                     persisted.update(self.body)
             else:
                 assert self.table == "tsukai_native_usage"
+                if usage_writes is not None:
+                    usage_writes.append(copy.deepcopy(self.body))
+                if usage_error is not None and self.body.get("message_id") is not None:
+                    raise usage_error
             return SimpleNamespace(data=[])
 
     class Database:
@@ -104,3 +116,28 @@ def test_ack_transitions_the_matching_committed_publication():
     assert acknowledgements == [("job", "backend", "saved")]
     assert persisted["state"] == "acknowledged"
     assert persisted["assistant_message_id"] == "saved"
+
+
+def test_deleted_message_still_acknowledges_without_resurrecting_the_link():
+    error = APIError(
+        {
+            "code": "23503",
+            "message": 'violates foreign key constraint "tsukai_native_usage_message_id_fkey"',
+            "details": "deleted",
+            "hint": None,
+        }
+    )
+    usage_writes = []
+    persisted, _, acknowledgements = run_ack(usage_error=error, usage_writes=usage_writes)
+    assert usage_writes == [{"message_id": "saved"}, {"message_id": None}]
+    assert acknowledgements == [("job", "backend", "saved")]
+    assert persisted["state"] == "acknowledged"
+
+
+def test_other_usage_errors_leave_the_ack_for_retry():
+    error = APIError(
+        {"code": "42501", "message": "permission denied", "details": None, "hint": None}
+    )
+    persisted, _, acknowledgements = run_ack(usage_error=error)
+    assert acknowledgements == []
+    assert persisted["state"] == "committed"
