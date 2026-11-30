@@ -113,7 +113,7 @@ class ServiceReplayTests(unittest.TestCase):
                 redirect_stdout(out),
             ):
                 exec(compile(REMOTE, "remote-fixture", "exec"), {})  # noqa: S102 - constant owned runner under mocked modules
-            rows = [json.loads(l) for l in out.getvalue().splitlines()]
+            rows = [json.loads(line) for line in out.getvalue().splitlines()]
             self.assertEqual(len(calls), 3)
             self.assertEqual(
                 [r["event_id"] for r in rows[1]["records"]],
