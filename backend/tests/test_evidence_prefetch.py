@@ -29,6 +29,19 @@ NOW = datetime(2026, 11, 9, 2, tzinfo=timezone.utc)  # Still Sunday in São Paul
         ("Summarize earlier experiments from the agent records", True),
         ("What did the documentation say about memory?", False),
         ("Where is ChargeService defined?", False),
+        ("By the end of November 16, 2026, which image was tracked for prod?", True),
+        ("At 17:20 UTC on November 13, 2026, was this image already deployed?", True),
+        ("What does the deployment manual say about image tags as of November 13, 2026?", False),
+        ("How are image versions defined?", False),
+        ("By November 21, 2026, how had SES promotion changed?", True),
+        (
+            "On November 19, 2026, did switching back from a debug workflow "
+            "mean we reverted the fix?",
+            True,
+        ),
+        ("Have we verified that fix?", True),
+        ("By the end of November 11, 2026, had our shutdown change landed?", True),
+        ("What does rollback() do?", False),
         ("How does the ingestion pipeline work?", False),
         ("When later sessions discussed the October incident, was its cause proven?", True),
     ],
@@ -50,6 +63,32 @@ def test_source_intent(question, expected):
         ),
         ("Work from November 2–6, 2026", {"from_date": "2026-11-02", "through_date": "2026-11-06"}),
         ("What did we know by the end of November 5, 2026?", {"as_of": "2026-11-05"}),
+        ("At the end of November 13, 2026, which image was tracked?", {"as_of": "2026-11-13"}),
+        (
+            "At 17:20 UTC on November 13, 2026, was it deployed?",
+            {"as_of": "2026-11-13T17:20:00+00:00"},
+        ),
+        (
+            "Before 17:20 -0300 on November 13, 2026, was it deployed?",
+            {"as_of": "2026-11-13T17:19:59.999999-03:00"},
+        ),
+        ("At 17:20 UTC on November 31, 2026, was it deployed?", {}),
+        (
+            "By November 20, 2026, had we already worked on the second assister on NHL goals?",
+            {"as_of": "2026-11-20"},
+        ),
+        ("Had we tried reconnecting by 2026-11-20?", {"as_of": "2026-11-20"}),
+        ("What did we know by yesterday?", {"as_of": "2026-11-07"}),
+        ("Looking only through November 14, 2026, have we tried this?", {"as_of": "2026-11-14"}),
+        ("What had we tried until 2026-11-14?", {"as_of": "2026-11-14"}),
+        (
+            "What did we work on from 2026-11-12 through 2026-11-14?",
+            {"from_date": "2026-11-12", "through_date": "2026-11-14"},
+        ),
+        (
+            "What was changed by Mark on November 20, 2026?",
+            {"from_date": "2026-11-20", "through_date": "2026-11-20"},
+        ),
         ("What did we try before November 5, 2026?", {"as_of": "2026-11-04"}),
         (
             "Work from 2026-10-31 through 2026-11-02",
