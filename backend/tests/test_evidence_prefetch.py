@@ -34,6 +34,13 @@ NOW = datetime(2026, 11, 9, 2, tzinfo=timezone.utc)  # Still Sunday in São Paul
         ("What does the deployment manual say about image tags as of November 13, 2026?", False),
         ("How are image versions defined?", False),
         ("By November 21, 2026, how had SES promotion changed?", True),
+        (
+            "On November 19, 2026, did switching back from a debug workflow "
+            "mean we reverted the fix?",
+            True,
+        ),
+        ("Have we verified that fix?", True),
+        ("What does rollback() do?", False),
         ("How does the ingestion pipeline work?", False),
         ("When later sessions discussed the October incident, was its cause proven?", True),
     ],

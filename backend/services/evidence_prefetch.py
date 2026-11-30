@@ -63,10 +63,10 @@ def history_question(question):
         return False
     dated_status = (
         re.search(r"\b(?:19|20)\d{2}\b", low)
-        and re.search(rf"\b(?:{CUTOFF}|at)\b", low)
+        and re.search(rf"\b(?:{CUTOFF}|at|on|em)\b", low)
         and re.search(
             r"\b(?:merged|deployed|deployment|promoted|promotion|tracked|reached"
-            r"|rollout|rollback|status|version|image|artifact|tag)\b",
+            r"|rollout|rollback|reverted|removed|status|version|image|artifact|tag)\b",
             low,
         )
     )
@@ -76,7 +76,8 @@ def history_question(question):
             r"\b(?:recorded work|agent history|original session|previous attempts?"
             r"|past sessions?)\b"
             r"|\b(?:did|have|had|were)\s+(?:we|i|you)\b"
-            r"|\b(?:we|i)\s+(?:worked|tried|discussed|investigated|had|changed|deployed)\b"
+            r"|\b(?:we|i)\s+(?:worked|tried|discussed|investigated|had|changed|deployed"
+            r"|merged|reverted|verified|tested|implemented|fixed|rolled back)\b"
             r"|\b(?:agent|session|journal)\s+(?:work|activity|records)\b"
             r"|\b(?:earlier|previous|past)\s+(?:work|attempts?|experiments?|investigation)\b"
             r"|\bsessions?\s+(?:discussed|recorded|worked)\b"
