@@ -59,6 +59,9 @@ def run_case(client, case, *, model, deadline=180):
                     if result["first_token_seconds"] is None:
                         result["first_token_seconds"] = round(elapsed, 3)
                     result["answer"] += frame["token"]
+                if isinstance(frame.get("replace"), str):
+                    # Match the actual UI: terminal publication can replace a draft.
+                    result["answer"] = frame["replace"]
                 if frame.get("error"):
                     result["errors"].append(frame["error"])
         if not result["answer"].strip():

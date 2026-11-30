@@ -83,7 +83,10 @@ def summarize(cases, answers, reviews):
     return {
         "metric_scope": "Reviewed facts and complete answers on private engineering cases; not official LoCoMo/LongMemEval scores",
         "attempts": len(answers),
+        "planned_unique_cases": len(cases),
         "unique_cases": len(repeats),
+        "unattempted_cases": sorted(set(categories) - set(repeats)),
+        "repeat_counts": {k: len(v) for k, v in repeats.items()},
         "fully_correct_answers": sum(passed),
         "full_answer_accuracy_percent": percentage(sum(passed), len(answers)),
         "required_fact_counts": dict(facts),

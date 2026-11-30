@@ -67,3 +67,30 @@ def test_failed_cleanup_is_not_reported_as_success():
         )
     assert not result["cleanup_ok"]
     assert result["errors"] == ["generation_failed", "empty_answer"]
+
+
+def test_terminal_publication_replaces_streamed_draft_like_the_ui():
+    def handler(request):
+        if request.method == "DELETE":
+            return httpx.Response(200)
+        if request.url.path == "/api/conversations":
+            return httpx.Response(200, json={"id": "isolated"})
+        return httpx.Response(
+            200,
+            content=(
+                b'data: {"token":"Draft text"}\n\n'
+                b'data: {"replace":"Published answer", "done":true}\n\n'
+            ),
+        )
+
+    with httpx.Client(
+        base_url="https://example.test", transport=httpx.MockTransport(handler)
+    ) as client:
+        result = evaluation.run_case(
+            client,
+            {"id": "case", "question": "Question", "scope_folder_id": "scope"},
+            model="test-model",
+        )
+    assert result["answer"] == "Published answer"
+    assert result["frames"][0]["token"] == "Draft text"
+    assert result["cleanup_ok"]
