@@ -204,6 +204,15 @@ await db.exec(
     "utf8",
   ),
 );
+await db.exec(
+  fs.readFileSync(
+    new URL(
+      "../../../supabase/migrations/20261130063000_memory_latest_page.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
 const matchingVectors = (
   await db.query(`
   WITH docs(v) AS (
@@ -261,21 +270,22 @@ const call = async (name, args) => {
     const width = await invoke("memory_search_width_plan", args);
     const scoring = await invoke("memory_search_scoring_plan", args);
     const candidate = await invoke("memory_search_candidate_plan", args);
-    if (
-      JSON.stringify(candidate) !== JSON.stringify(result) ||
-      JSON.stringify(scoring) !== JSON.stringify(result) ||
-      JSON.stringify(deployed) !== JSON.stringify(result) ||
-      JSON.stringify(identifier) !== JSON.stringify(result) ||
-      JSON.stringify(width) !== JSON.stringify(result)
-    )
-      throw Error("indexed memory search changed RPC output");
+    // temporal_rank is internal to balanced chronological ordering. Latest
+    // pages avoid computing ranks for the full archive.
     const normalize = (value) => ({
       ...value,
-      matches: value.matches.map((row) => ({
-        ...row,
-        matched_terms: [...row.matched_terms].sort(),
-      })),
+      matches: value.matches.map((row) => {
+        const copy = { ...row, matched_terms: [...row.matched_terms].sort() };
+        if (args[6] === "latest") delete copy.temporal_rank;
+        return copy;
+      }),
     });
+    for (const prior of [candidate, scoring, deployed, identifier, width]) {
+      if (
+        JSON.stringify(normalize(prior)) !== JSON.stringify(normalize(result))
+      )
+        throw Error("indexed memory search changed RPC output");
+    }
     if (JSON.stringify(normalize(before)) !== JSON.stringify(normalize(result)))
       throw Error("optimized memory search changed results");
   }
@@ -490,6 +500,140 @@ await search2(["archive", "GOMEMLIMIT"], {
   ids: ["gomemlimit"],
   session: "01prefix-f",
 });
+// Latest pagination scores every fragment of each selected event, while
+// counting eligible events rather than fragment rows.
+await call("publish_agent_memory_index", [
+  a,
+  "segment",
+  [
+    chunk(1, 0, "needle"),
+    chunk(2, 0, "needle"),
+    chunk(3, 0, "needle"),
+    chunk(3, 100, "needle needle archive"),
+  ],
+  true,
+  true,
+]);
+const latestPage = (offset = 0, terms = ["needle"], ids = []) =>
+  invoke("search_agent_memory_v2", [
+    owner,
+    [first],
+    terms,
+    null,
+    null,
+    null,
+    "latest",
+    1,
+    offset,
+    ids,
+    "UTC",
+  ]);
+let page = await latestPage();
+if (
+  page.total_matches !== 3 ||
+  !page.has_more ||
+  page.matches[0].record_sequence !== 3 ||
+  page.matches[0].char_start !== 100
+)
+  throw Error("latest page lost best fragment or event count");
+if ((await latestPage(2)).has_more || (await latestPage(3)).matches.length)
+  throw Error("latest page offset/count mismatch");
+// Stable ties must not duplicate or skip events across consecutive pages.
+await db.query(
+  "UPDATE agent_evidence_events SET record_sequence=1 WHERE session_id=$1 AND event_id=$2",
+  [a, "2".repeat(64)],
+);
+const tie1 = (await latestPage(1)).matches[0],
+  tie2 = (await latestPage(2)).matches[0];
+if (tie1.event_id !== "1".repeat(64) || tie2.event_id !== "2".repeat(64))
+  throw Error(
+    "latest pagination is unstable for identical timestamps/sequences",
+  );
+await db.query(
+  "UPDATE agent_evidence_events SET record_sequence=2 WHERE session_id=$1 AND event_id=$2",
+  [a, "2".repeat(64)],
+);
+// Presence metadata includes a queried identifier in a non-winning fragment.
+// sdk is deliberately weak: it must not focus away other matching chunks.
+await call("publish_agent_memory_index", [
+  a,
+  "segment",
+  [
+    chunk(1, 0, "sdk"),
+    chunk(1, 100, "needle archive newer"),
+    chunk(2, 0, "needle"),
+    chunk(3, 0, "needle"),
+  ],
+  true,
+  true,
+]);
+page = await latestPage(0, ["sdk", "needle", "archive", "newer"], ["sdk"]);
+if (page.unmatched_identifiers.includes("sdk"))
+  throw Error(
+    "identifier present outside the selected page was reported missing",
+  );
+page = await invoke("search_agent_memory_v2", [
+  owner,
+  [first],
+  ["sdk", "needle", "archive", "newer"],
+  null,
+  null,
+  null,
+  "latest",
+  10,
+  0,
+  ["sdk"],
+  "UTC",
+]);
+if (
+  page.matches.find((x) => x.record_sequence === 1).char_start !== 100 ||
+  page.unmatched_identifiers.includes("sdk")
+)
+  throw Error("non-winning fragment identifier was reported missing");
+const privatePage = await invoke("search_agent_memory_v2", [
+  other,
+  [first],
+  ["needle"],
+  null,
+  null,
+  null,
+  "latest",
+  10,
+  0,
+  [],
+  "UTC",
+]);
+if (privatePage.total_matches || privatePage.matches.length)
+  throw Error("latest tenant leak");
+const cutoffPage = await invoke("search_agent_memory_v2", [
+  owner,
+  [first],
+  ["needle"],
+  null,
+  "2026-11-06T03:00:00Z",
+  null,
+  "latest",
+  10,
+  0,
+  [],
+  "UTC",
+]);
+if (
+  cutoffPage.total_matches !== 2 ||
+  cutoffPage.matches.some((x) => x.record_sequence === 3)
+)
+  throw Error("latest cutoff leak");
+await call("publish_agent_memory_index", [
+  a,
+  "segment",
+  [
+    chunk(1, 0, "SDK ".repeat(80) + "hook memory upload budget"),
+    chunk(2, 0, "The newer SDK archive failed to link: missing core symbols"),
+    chunk(3, 0, "GOMEMLIMIT=4GiB chosen"),
+  ],
+  true,
+  true,
+]);
 // Both execution paths retain exact order and metadata across the size boundary.
 for (const eventCount of [32767, 32768]) {
   await db.query(
