@@ -249,17 +249,52 @@ it("links repeated source files by exact chunk location", () => {
   );
 });
 
-it("opens journal chunks as evidence rather than uploaded filenames", () => {
-  const onOpenCitation = vi.fn();
-  const onOpenDocument = vi.fn();
-  const source = "Agent journal / kioku / session / 2026-11-11 entries";
-  renderWithProviders(
-    <InspectDialog open onClose={vi.fn()}
-      trace={{ reasoning: [], tool_calls: [], retrieval: [{ source, source_type: "document", content: "Recorded journal evidence" }] }}
-      onOpenCitation={onOpenCitation} onOpenDocument={onOpenDocument} />,
-  );
-  fireEvent.click(screen.getByRole("tab", { name: "Chunks (1)" }));
-  fireEvent.click(screen.getByRole("button", { name: source }));
-  expect(onOpenDocument).not.toHaveBeenCalled();
-  expect(onOpenCitation).toHaveBeenCalledWith(expect.objectContaining({source, excerpt: "Recorded journal evidence"}));
-});
+it.each(["Agent journal", "Agent history"])(
+  "opens %s chunks as evidence rather than uploaded filenames",
+  (kind) => {
+    const onOpenCitation = vi.fn();
+    const onOpenDocument = vi.fn();
+    const source = `${kind} / example / session / 2026-11-11 entries`;
+    const url =
+      "/folders/22222222-2222-4222-8222-222222222222/agent-sessions/33333333-3333-4333-8333-333333333333?event=" +
+      "a".repeat(64);
+    renderWithProviders(
+      <InspectDialog
+        open
+        onClose={vi.fn()}
+        trace={{
+          reasoning: [],
+          tool_calls: [],
+          retrieval: [
+            {
+              source,
+              source_type: "document",
+              content: "Recorded journal evidence",
+            },
+          ],
+        }}
+        citations={[
+          {
+            number: 1,
+            source,
+            source_type: "document",
+            url,
+            excerpt: "Recorded journal evidence",
+          },
+        ]}
+        onOpenCitation={onOpenCitation}
+        onOpenDocument={onOpenDocument}
+      />,
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "Chunks (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: source }));
+    expect(onOpenDocument).not.toHaveBeenCalled();
+    expect(onOpenCitation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        source,
+        url,
+        excerpt: "Recorded journal evidence",
+      }),
+    );
+  },
+);

@@ -48,7 +48,7 @@ function citationDetails(c: Citation) {
   const field = (name: string) =>
     metadata
       .match(
-        new RegExp(`\\[${name}(?:\\s*[:=]\\s*|\\s+)([^\\]]+)\\]`, "i")
+        new RegExp(`\\[${name}(?:\\s*[:=]\\s*|\\s+)([^\\]]+)\\]`, "i"),
       )?.[1]
       ?.trim();
   const raw =
@@ -81,8 +81,8 @@ function citationDetails(c: Citation) {
     filename && !/^(unknown|\[unknown\])$/i.test(filename)
       ? filename
       : c.source_type === "code"
-      ? "Retrieved code source"
-      : "Retrieved source";
+        ? "Retrieved code source"
+        : "Retrieved source";
   return { title, path: path !== title ? path : "", repo, lineRange };
 }
 
@@ -97,7 +97,7 @@ function citationPreview(value: string): string {
     .replace(/\[Code\s*:\s*[^\]]*\]/gi, " ")
     .replace(
       /\[(?:repo|file|lines?|symbol|source_type)(?:\s*[:=]\s*|\s+)[^\]]*\]/gi,
-      " "
+      " ",
     )
     .replace(/(^|\n)[ \t]*(?:`{3,}|~{3,})[\w+-]*[ \t]*(?:\r?\n|$)/g, "$1")
     .replace(/`+|~{3,}/g, "")
@@ -113,8 +113,8 @@ function claimText(children: ReactNode): string {
       typeof child === "string"
         ? child
         : isValidElement<{ children?: ReactNode }>(child)
-        ? claimText(child.props.children)
-        : ""
+          ? claimText(child.props.children)
+          : "",
     )
     .join(" ");
 }
@@ -144,7 +144,7 @@ function CitationChip({
   const chunk = debug?.retrieval?.find(
     (source) =>
       source.source === c.source &&
-      (!c.folder_id || source.folder_id === c.folder_id)
+      (!c.folder_id || source.folder_id === c.folder_id),
   );
   const tool = chunk?.query
     ? debug?.tool_calls?.find(
@@ -152,7 +152,7 @@ function CitationChip({
           call.artifact_id &&
           (call.query ??
             (call.input as { query?: string } | undefined)?.query) ===
-            chunk.query
+            chunk.query,
       )
     : undefined;
   const job = debug?.execution?.job_id;
@@ -165,13 +165,12 @@ function CitationChip({
     retry: false,
   });
   const trace = evidence.data?.trace as
-    | { sources?: DebugRetrievalChunk[] }
-    | undefined;
+    { sources?: DebugRetrievalChunk[] } | undefined;
   const full = Array.isArray(trace?.sources)
     ? trace.sources.find(
         (source) =>
           source.source === c.source &&
-          (!c.folder_id || source.folder_id === c.folder_id)
+          (!c.folder_id || source.folder_id === c.folder_id),
       )
     : undefined;
   const preview = full?.content || chunk?.content || c.excerpt;
@@ -368,7 +367,7 @@ function splitCitations(
   cited: Map<number, Citation>,
   onClick: (c: Citation) => void,
   claim: string,
-  debug?: DebugTrace
+  debug?: DebugTrace,
 ): ReactNode {
   const parts: ReactNode[] = [];
   let last = 0;
@@ -385,7 +384,7 @@ function splitCitations(
         onClick={onClick}
         claim={claim}
         debug={debug}
-      />
+      />,
     );
     last = idx + m[0].length;
   }
@@ -401,13 +400,13 @@ function renderWithCitations(
   children: ReactNode,
   cited: Map<number, Citation>,
   onClick: (c: Citation) => void,
-  debug?: DebugTrace
+  debug?: DebugTrace,
 ): ReactNode {
   const claim = claimText(children);
   return Children.map(children, (child) =>
     typeof child === "string"
       ? splitCitations(child, cited, onClick, claim, debug)
-      : child
+      : child,
   );
 }
 
@@ -423,7 +422,7 @@ export default function MessageBubble({
   const [inspectOpen, setInspectOpen] = useState(false);
   const [excerptSource, setExcerptSource] = useState<Citation | null>(null);
   const [referencesExpanded, setReferencesExpanded] = useState<boolean | null>(
-    null
+    null,
   );
   const referencesId = useId();
 
@@ -434,11 +433,11 @@ export default function MessageBubble({
       if (
         c.url &&
         /^\/folders\/[0-9a-f-]{36}\/agent-sessions\/[0-9a-f-]{36}\?event=[0-9a-f]{64}$/.test(
-          c.url
+          c.url,
         )
       ) {
         window.open(c.url, "_blank", "noopener,noreferrer");
-      } else if (c.source?.startsWith("Agent journal /")) {
+      } else if (/^Agent (?:journal|history) \//.test(c.source ?? "")) {
         setExcerptSource(c);
       } else if (c.source_type === "document") {
         const filename = c.source?.trim() ?? "";
@@ -453,7 +452,7 @@ export default function MessageBubble({
         setExcerptSource(c);
       }
     },
-    [onOpenDocument]
+    [onOpenDocument],
   );
 
   // Markdown renderers: always wrap tables; when citations exist, also linkify
@@ -762,7 +761,7 @@ export default function MessageBubble({
                           className="source-list-row"
                           data-testid="citation-source"
                           aria-label={`Open source ${c.number}: ${citationLabel(
-                            c
+                            c,
                           )}`}
                           onClick={() => handleCitationClick(c)}
                           onKeyDown={(event) => {
@@ -873,7 +872,7 @@ export default function MessageBubble({
                   {debug.timings.total_seconds < 60
                     ? `${debug.timings.total_seconds.toFixed(1)}s`
                     : `${Math.floor(
-                        debug.timings.total_seconds / 60
+                        debug.timings.total_seconds / 60,
                       )}m ${Math.floor(debug.timings.total_seconds % 60)}s`}
                 </Typography>
               )}
@@ -892,7 +891,7 @@ export default function MessageBubble({
                   .writeText(content)
                   .then(() => toast.showSuccess("Answer copied."))
                   .catch((err) =>
-                    toast.showError(err, "Couldn’t copy answer.")
+                    toast.showError(err, "Couldn’t copy answer."),
                   );
               }}
             >

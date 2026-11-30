@@ -379,7 +379,8 @@ export default function InspectDialog({
                 >
                   {filename}
                 </Link>
-              ) : c.source.startsWith("Agent journal /") && onOpenCitation ? (
+              ) : /^Agent (?:journal|history) \//.test(c.source) &&
+                onOpenCitation ? (
                 <Link
                   component="button"
                   onClick={() => {
