@@ -65,7 +65,8 @@ def history_question(question):
         re.search(r"\b(?:19|20)\d{2}\b", low)
         and re.search(rf"\b(?:{CUTOFF}|at)\b", low)
         and re.search(
-            r"\b(?:merged|deployed|promoted|tracked|reached|rollout|rollback|status|version|image)\b",
+            r"\b(?:merged|deployed|deployment|promoted|promotion|tracked|reached"
+            r"|rollout|rollback|status|version|image|artifact|tag)\b",
             low,
         )
     )
@@ -190,9 +191,17 @@ def date_filters(question, timezone, now=None):
         rf"\bby\s+(?:{ISO_DATE}|(?:{MONTH_PATTERN})\s+\d{{1,2}}|yesterday|today)\b",
         low,
     )
+    through_cutoff = (
+        start == end
+        and not re.search(r"\b(?:from|between)\b", low)
+        and re.search(
+            rf"\b(?:through|until)\s+(?:{ISO_DATE}|(?:{MONTH_PATTERN})\s+\d{{1,2}})\b", low
+        )
+    )
     if (
         re.search(r"\b(?:as of|by the end of|by end of|at the end of|at end of|até)\b", low)
         or by_date
+        or through_cutoff
     ):
         return {"as_of": end.isoformat()}
     return {"from_date": start.isoformat(), "through_date": end.isoformat()}

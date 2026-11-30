@@ -33,6 +33,7 @@ NOW = datetime(2026, 11, 9, 2, tzinfo=timezone.utc)  # Still Sunday in São Paul
         ("At 17:20 UTC on November 13, 2026, was this image already deployed?", True),
         ("What does the deployment manual say about image tags as of November 13, 2026?", False),
         ("How are image versions defined?", False),
+        ("By November 21, 2026, how had SES promotion changed?", True),
         ("How does the ingestion pipeline work?", False),
         ("When later sessions discussed the October incident, was its cause proven?", True),
     ],
@@ -70,6 +71,12 @@ def test_source_intent(question, expected):
         ),
         ("Had we tried reconnecting by 2026-11-20?", {"as_of": "2026-11-20"}),
         ("What did we know by yesterday?", {"as_of": "2026-11-07"}),
+        ("Looking only through November 14, 2026, have we tried this?", {"as_of": "2026-11-14"}),
+        ("What had we tried until 2026-11-14?", {"as_of": "2026-11-14"}),
+        (
+            "What did we work on from 2026-11-12 through 2026-11-14?",
+            {"from_date": "2026-11-12", "through_date": "2026-11-14"},
+        ),
         (
             "What was changed by Mark on November 20, 2026?",
             {"from_date": "2026-11-20", "through_date": "2026-11-20"},
