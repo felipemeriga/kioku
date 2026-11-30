@@ -131,7 +131,13 @@ python3 scripts/memory_eval/compare_quality.py \
 python3 -m unittest discover -s scripts/memory_eval -p 'test_*.py'
 ```
 
-### Initial measured baseline — 2026-11-28
+### Historical pre-Hindsight baseline — 2026-11-28
+
+These measurements predate the production Hindsight rollout and its subsequent
+query/provenance fixes. They are retained as a reproducible historical regression,
+not a claim about current production quality. Use a fresh receipt to evaluate the
+current implementation; generated-answer accuracy is measured separately by the
+manual lifecycle evaluation under `hindsight/eval/`.
 
 The private dataset contains **42 cases based on real c360-lead work**: 11 topic
 history, eight controlled paraphrases, ten scope/status, four exact historical
