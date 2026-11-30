@@ -1013,7 +1013,7 @@ def test_explicit_identifiers_prevent_generic_latest_records_from_burying_outcom
     assert len(calls) == 1  # Empty page does not trigger a broader fallback.
     assert calls[0]["p_terms"] == ["gomemlimit", "memory", "player", "usage"]
     assert calls[0]["p_identifiers"] == ["gomemlimit"]
-    assert calls[0]["p_order"] == "latest"
+    assert calls[0]["p_order"] == "latest_page"
     assert calls[0]["p_before"] == "2026-11-07T03:00:00+00:00"
     assert result["search_terms"] == calls[0]["p_terms"]
     assert result["matching_mode"] == "identifier_boosted"
@@ -1031,7 +1031,8 @@ def test_unmatched_identifier_preserves_authority_and_dates_and_is_explicit():
                     "matches": [],
                     "total_matches": 2,
                     "unmatched_identifiers": ["unseen_symbol"],
-                    "has_more": False,
+                    "has_more": True,
+                    "total_matches_is_lower_bound": True,
                 }
             )
         )
@@ -1053,6 +1054,9 @@ def test_unmatched_identifier_preserves_authority_and_dates_and_is_explicit():
     assert result["matching_mode"] == "identifier_boosted"
     assert result["unmatched_identifiers"] == ["unseen_symbol"]
     assert set(result["search_terms"]) == {"unseen_symbol", "player", "memory"}
+
+    assert result["total_matches_is_lower_bound"] is True
+    assert "lower bound" in result["interpretation"]
 
 
 def test_acronym_keeps_distinguishing_words_and_expansions():

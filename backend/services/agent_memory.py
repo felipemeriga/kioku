@@ -649,7 +649,7 @@ def search_memory(
         "p_after": after,
         "p_before": before,
         "p_session": session,
-        "p_order": order,
+        "p_order": "latest_page" if order == "latest" and strategy != "journal_guided" else order,
         "p_limit": limit,
         "p_offset": offset,
         "p_identifiers": identifiers,
@@ -808,6 +808,12 @@ def search_memory(
                 "Some requested identifiers had no indexed matches in this scope/time; "
                 "other matches do not establish facts about those identifiers. "
                 if result.get("unmatched_identifiers")
+                else ""
+            )
+            + (
+                "The total is a lower bound for this broad latest-first page; "
+                "follow has_more/next_offset for additional results. "
+                if result.get("total_matches_is_lower_bound")
                 else ""
             )
             + "Record time is not necessarily the time of the described event. "

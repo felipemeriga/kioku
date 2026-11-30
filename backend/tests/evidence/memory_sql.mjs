@@ -213,6 +213,15 @@ await db.exec(
     "utf8",
   ),
 );
+await db.exec(
+  fs.readFileSync(
+    new URL(
+      "../../../supabase/migrations/20261130070000_memory_latest_window.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
 const matchingVectors = (
   await db.query(`
   WITH docs(v) AS (
@@ -304,7 +313,9 @@ const descriptor = {
   last_record: 3,
   record_count: 3,
 };
-async function seed(folder, native) {
+const eventId = (n) =>
+  n <= 3 ? String(n).repeat(64) : n.toString(16).padStart(64, "0");
+async function seed(folder, native, count = 3) {
   const body = {
     folder_id: folder,
     agent: "codex",
@@ -312,7 +323,15 @@ async function seed(folder, native) {
     producer_id: "pc",
     batch_id: native,
     base_revision: 0,
-    objects: [descriptor],
+    objects: [
+      {
+        ...descriptor,
+        byte_length: count * 100,
+        source_end: count * 100,
+        last_record: count,
+        record_count: count,
+      },
+    ],
     gaps: [],
     lifecycle: { status: "observed" },
   };
@@ -330,8 +349,8 @@ async function seed(folder, native) {
     "test/segment",
   ]);
   await call("commit_agent_evidence", [owner, native]);
-  const events = [1, 2, 3].map((n) => ({
-    event_id: String(n).repeat(64),
+  const events = Array.from({ length: count }, (_, i) => i + 1).map((n) => ({
+    event_id: eventId(n),
     stream_id: "native",
     generation: 1,
     record_sequence: n,
@@ -356,7 +375,7 @@ async function seed(folder, native) {
 const a = await seed(first, "01prefix-first"),
   b = await seed(second, "01prefix-second");
 const chunk = (event, start, text) => ({
-  event_id: String(event).repeat(64),
+  event_id: eventId(event),
   char_start: start,
   char_length: text.length,
   text,
@@ -882,6 +901,164 @@ if (
     .rows.length
 )
   throw Error("memory projection survived erase");
+// Broad newest-first pages must match exact retrieval without counting every
+// fragment. A rare query still takes indexed discovery rather than a date walk.
+const broad = await seed(first, "01fast-window", 40);
+const broadChunks = Array.from({ length: 40 }, (_, i) => i + 1).flatMap((n) =>
+  Array.from({ length: 13 }, (_, j) =>
+    chunk(n, j * 30, "needle archival" + (n === 1 && j === 12 ? " sdk" : "")),
+  ),
+);
+await call("publish_agent_memory_index", [
+  broad,
+  "segment",
+  broadChunks.slice(0, 500),
+  true,
+  false,
+]);
+await call("publish_agent_memory_index", [
+  broad,
+  "segment",
+  broadChunks.slice(500),
+  false,
+  true,
+]);
+await db.query(
+  "UPDATE agent_evidence_sessions SET event_count=32768 WHERE id=$1",
+  [broad],
+);
+await db.query(
+  "UPDATE agent_evidence_events SET event_at=NULL WHERE session_id=$1 AND event_id=$2",
+  [broad, eventId(40)],
+);
+const windowSearch = (
+  mode,
+  offset = 0,
+  terms = ["needle", "archival"],
+  ids = [],
+  before = null,
+  user = owner,
+) =>
+  invoke("search_agent_memory_v2", [
+    user,
+    [first],
+    terms,
+    null,
+    before,
+    null,
+    mode,
+    5,
+    offset,
+    ids,
+    "UTC",
+  ]);
+for (const offset of [0, 5, 35, 38, 40]) {
+  const fast = await windowSearch("latest_page", offset),
+    exact = await windowSearch("latest", offset);
+  if (
+    JSON.stringify(fast.matches) !== JSON.stringify(exact.matches) ||
+    fast.has_more !== exact.has_more
+  )
+    throw Error("bounded latest window changed pages or NULL timestamp order");
+  if (
+    fast.total_matches > exact.total_matches ||
+    fast.total_matches < fast.matches.length
+  )
+    throw Error("latest lower bound is not supported");
+  if (fast.has_more && !fast.total_matches_is_lower_bound)
+    throw Error("partial latest count was presented as exact");
+  if (
+    !fast.has_more &&
+    (fast.total_matches !== exact.total_matches ||
+      fast.total_matches_is_lower_bound)
+  )
+    throw Error("exhausted latest page lost exact count");
+}
+let bounded = await windowSearch("latest_page", 0, ["needle", "sdk"], ["sdk"]);
+if (bounded.unmatched_identifiers.includes("sdk"))
+  throw Error("identifier outside latest window was hidden");
+bounded = await windowSearch(
+  "latest_page",
+  0,
+  ["needle", "archival"],
+  [],
+  "2026-11-06T03:00:00Z",
+);
+if (
+  bounded.total_matches !== 2 ||
+  bounded.matches.some((x) => x.record_sequence >= 3)
+)
+  throw Error("latest window cutoff leaked");
+bounded = await windowSearch(
+  "latest_page",
+  0,
+  ["needle", "archival"],
+  [],
+  null,
+  other,
+);
+if (bounded.matches.length || bounded.total_matches)
+  throw Error("latest window owner leaked");
+bounded = await windowSearch("latest_page", 0, ["absentrare", "absentother"]);
+if (bounded.total_matches || bounded.total_matches_is_lower_bound)
+  throw Error("rare empty query entered a broad date walk");
+const siblingWindow = await seed(second, "01sibling-window", 40);
+await call("publish_agent_memory_index", [
+  siblingWindow,
+  "segment",
+  broadChunks.slice(0, 500),
+  true,
+  false,
+]);
+await call("publish_agent_memory_index", [
+  siblingWindow,
+  "segment",
+  broadChunks.slice(500),
+  false,
+  true,
+]);
+await db.query(
+  "UPDATE agent_evidence_events SET event_at='2026-11-06T06:00:00Z' WHERE session_id=$1 AND event_id=$2",
+  [siblingWindow, eventId(3)],
+);
+for (const offset of [0, 5, 20, 75, 80]) {
+  const args = [
+    owner,
+    [first, second],
+    ["needle", "archival"],
+    null,
+    null,
+    null,
+    "latest_page",
+    5,
+    offset,
+    [],
+    "UTC",
+  ];
+  const fast = await invoke("search_agent_memory_v2", args);
+  args[6] = "latest";
+  const exact = await invoke("search_agent_memory_v2", args);
+  if (
+    JSON.stringify(fast.matches) !== JSON.stringify(exact.matches) ||
+    fast.has_more !== exact.has_more
+  )
+    throw Error("per-folder latest windows lost global ordering/pagination");
+}
+const scopedWindow = await invoke("search_agent_memory_v2", [
+  owner,
+  [first, second],
+  ["needle", "archival"],
+  null,
+  null,
+  broad,
+  "latest_page",
+  5,
+  0,
+  [],
+  "UTC",
+]);
+if (scopedWindow.matches.some((x) => x.session_id !== broad))
+  throw Error("latest window broadened session authority");
 console.log(
   "Memory SQL: deep original spans, partial publication, dates, scopes, pagination, RLS and erasure passed",
 );
