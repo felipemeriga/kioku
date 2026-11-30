@@ -3201,7 +3201,7 @@ CREATE OR REPLACE FUNCTION public.search_agent_memory_v2(
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public
 SET statement_timeout='5s'
 SET plan_cache_mode='force_custom_plan' AS $$
-DECLARE result jsonb; recall_query tsquery; identifier_query tsquery; wide_search boolean := false; stripped_scoring boolean := false;
+DECLARE fast_latest boolean := false; result jsonb; recall_query tsquery; identifier_query tsquery; wide_search boolean := false; stripped_scoring boolean := false;
 BEGIN
 -- Choose scoring from cheap session metadata; inspecting thousands of toasted
 -- vectors here can exhaust the query budget before any source is searched.
@@ -3258,6 +3258,31 @@ END IF;
 
 -- Latest ordering depends only on event metadata. Select the authorized page
 -- before scoring its fragments; relevance and chronological discovery are unchanged.
+-- The product's latest_page mode avoids an exact global count only for a
+-- proven broad query. Rare queries and exact identifiers retain GIN discovery.
+-- A bounded sample prevents a rare/no-hit query from walking the whole calendar.
+IF p_order='latest_page' THEN
+ IF wide_search AND identifier_query IS NULL THEN
+  SELECT count(*)=512 AND count(DISTINCT (sample.session_id,sample.event_id))>=32
+  INTO fast_latest FROM (
+   SELECT c.session_id,c.event_id FROM public.agent_memory_chunks c
+   WHERE c.user_id=p_user_id AND c.folder_id=ANY(p_folder_ids) AND c.lexemes@@recall_query
+   AND EXISTS (
+    SELECT 1 FROM public.agent_evidence_events e
+    JOIN public.agent_evidence_sessions s ON s.id=e.session_id
+    JOIN public.agent_evidence_objects o ON o.session_id=c.session_id AND o.object_id=c.object_id
+    WHERE e.session_id=c.session_id AND e.event_id=c.event_id
+    AND e.user_id=p_user_id AND s.user_id=p_user_id AND s.deleted_at IS NULL
+    AND e.displayable AND NOT e.inherited AND o.memory_index_version>=1
+    AND o.committed_revision IS NOT NULL
+    AND (p_after IS NULL OR e.event_at>=p_after) AND (p_before IS NULL OR e.event_at<p_before)
+    AND (p_session IS NULL OR starts_with(s.native_session_id,p_session) OR s.id::text=p_session)
+    OFFSET 0
+   ) LIMIT 512
+  ) sample;
+ END IF;
+ p_order := 'latest';
+END IF;
 IF p_order='latest' THEN
 WITH terms AS MATERIALIZED (
  SELECT DISTINCT lower(t) term,
@@ -3268,14 +3293,72 @@ WITH terms AS MATERIALIZED (
 ), query AS NOT MATERIALIZED (
  SELECT CASE WHEN count(*)>0 THEN string_agg('('||q::text||')',' | ')::tsquery END q
  FROM terms
+), latest_windows AS MATERIALIZED (
+ -- Separate NULL timestamps so the existing calendar index can walk backwards
+ -- without changing the public NULLS LAST order. OFFSET 0 keeps each source
+ -- eligibility probe correlated instead of expanding a global fragment join.
+ SELECT page.* FROM unnest(p_folder_ids) folder(id)
+ CROSS JOIN LATERAL (
+ ( SELECT e.session_id,e.event_id,e.folder_id,e.event_at,e.record_sequence
+ FROM public.agent_evidence_events e JOIN public.agent_evidence_sessions s ON s.id=e.session_id
+ WHERE fast_latest AND e.user_id=p_user_id AND e.folder_id=folder.id
+ AND s.user_id=p_user_id AND s.deleted_at IS NULL AND e.displayable AND NOT e.inherited
+
+ AND (p_after IS NULL OR e.event_at>=p_after) AND (p_before IS NULL OR e.event_at<p_before)
+ AND (p_session IS NULL OR starts_with(s.native_session_id,p_session) OR s.id::text=p_session)
+
+ AND EXISTS (
+ SELECT 1 FROM public.agent_memory_chunks c
+ JOIN public.agent_evidence_objects o ON o.session_id=c.session_id AND o.object_id=c.object_id
+ CROSS JOIN query
+ WHERE c.session_id=e.session_id AND c.event_id=e.event_id
+ AND c.user_id=p_user_id AND c.folder_id=e.folder_id
+ AND o.memory_index_version>=1 AND o.committed_revision IS NOT NULL
+
+ AND CASE WHEN recall_query IS NOT NULL THEN c.lexemes@@recall_query
+     WHEN wide_search THEN c.lexemes@@(SELECT q FROM query)
+     ELSE query.q IS NULL OR c.lexemes@@query.q END
+ OFFSET 0
+ )
+ AND e.event_at IS NOT NULL
+ ORDER BY e.event_at DESC,e.session_id,e.record_sequence,e.event_id
+ LIMIT greatest(0,least(p_offset,10000))+greatest(1,least(p_limit,50))+1)
+ UNION ALL
+ ( SELECT e.session_id,e.event_id,e.folder_id,e.event_at,e.record_sequence
+ FROM public.agent_evidence_events e JOIN public.agent_evidence_sessions s ON s.id=e.session_id
+ WHERE fast_latest AND e.user_id=p_user_id AND e.folder_id=folder.id
+ AND s.user_id=p_user_id AND s.deleted_at IS NULL AND e.displayable AND NOT e.inherited
+
+ AND (p_after IS NULL OR e.event_at>=p_after) AND (p_before IS NULL OR e.event_at<p_before)
+ AND (p_session IS NULL OR starts_with(s.native_session_id,p_session) OR s.id::text=p_session)
+
+ AND EXISTS (
+ SELECT 1 FROM public.agent_memory_chunks c
+ JOIN public.agent_evidence_objects o ON o.session_id=c.session_id AND o.object_id=c.object_id
+ CROSS JOIN query
+ WHERE c.session_id=e.session_id AND c.event_id=e.event_id
+ AND c.user_id=p_user_id AND c.folder_id=e.folder_id
+ AND o.memory_index_version>=1 AND o.committed_revision IS NOT NULL
+
+ AND CASE WHEN recall_query IS NOT NULL THEN c.lexemes@@recall_query
+     WHEN wide_search THEN c.lexemes@@(SELECT q FROM query)
+     ELSE query.q IS NULL OR c.lexemes@@query.q END
+ OFFSET 0
+ )
+ AND e.event_at IS NULL
+ ORDER BY e.session_id,e.record_sequence,e.event_id
+ LIMIT greatest(0,least(p_offset,10000))+greatest(1,least(p_limit,50))+1)
+ ) page
 ), latest_candidates AS MATERIALIZED (
+ SELECT * FROM latest_windows
+ UNION ALL
  SELECT DISTINCT c.session_id,c.event_id,c.folder_id,e.event_at,e.record_sequence
  FROM public.agent_memory_chunks c
  JOIN public.agent_evidence_events e USING(session_id,event_id)
  JOIN public.agent_evidence_sessions s ON s.id=c.session_id
  JOIN public.agent_evidence_objects o ON o.session_id=c.session_id AND o.object_id=c.object_id
  CROSS JOIN query
- WHERE c.user_id=p_user_id AND c.folder_id=ANY(p_folder_ids)
+ WHERE NOT fast_latest AND c.user_id=p_user_id AND c.folder_id=ANY(p_folder_ids)
  AND e.user_id=p_user_id AND s.user_id=p_user_id AND s.deleted_at IS NULL
  AND e.displayable AND NOT e.inherited AND o.memory_index_version>=1
  AND o.committed_revision IS NOT NULL
@@ -3358,11 +3441,21 @@ SELECT jsonb_build_object(
  'unmatched_identifiers',coalesce((SELECT jsonb_agg(i) FROM unnest(p_identifiers) i
   WHERE NOT EXISTS (
    SELECT 1 FROM public.agent_memory_chunks c
+   JOIN public.agent_evidence_events e USING(session_id,event_id)
+   JOIN public.agent_evidence_sessions s ON s.id=c.session_id
    JOIN public.agent_evidence_objects o ON o.session_id=c.session_id AND o.object_id=c.object_id
-   JOIN latest_candidates k ON k.session_id=c.session_id AND k.event_id=c.event_id AND k.folder_id=c.folder_id
-   WHERE c.user_id=p_user_id AND o.memory_index_version>=1 AND o.committed_revision IS NOT NULL
+   CROSS JOIN query
+ WHERE c.user_id=p_user_id AND c.folder_id=ANY(p_folder_ids)
+ AND e.user_id=p_user_id AND s.user_id=p_user_id AND s.deleted_at IS NULL
+ AND e.displayable AND NOT e.inherited AND o.memory_index_version>=1
+ AND o.committed_revision IS NOT NULL
+ AND CASE WHEN recall_query IS NOT NULL THEN c.lexemes@@recall_query
+     WHEN wide_search THEN c.lexemes@@(SELECT q FROM query)
+     ELSE query.q IS NULL OR c.lexemes@@query.q END
+ AND (p_after IS NULL OR e.event_at>=p_after) AND (p_before IS NULL OR e.event_at<p_before)
+ AND (p_session IS NULL OR starts_with(s.native_session_id,p_session) OR s.id::text=p_session)
+
    AND EXISTS(SELECT 1 FROM unnest(p_terms) t WHERE lower(t)=i)
-   AND (recall_query IS NULL OR c.lexemes@@recall_query)
    AND c.lexemes@@(plainto_tsquery('simple',i)||plainto_tsquery('english',i))
   )),'[]'),
  'index_pending_objects',(SELECT count(*) FROM public.agent_evidence_objects o
@@ -3370,6 +3463,8 @@ SELECT jsonb_build_object(
   WHERE o.user_id=p_user_id AND o.folder_id=ANY(p_folder_ids) AND s.deleted_at IS NULL
   AND o.kind='segment' AND o.committed_revision IS NOT NULL AND o.memory_index_version<2)
 )
+||CASE WHEN fast_latest THEN jsonb_build_object('total_matches_is_lower_bound',
+ (SELECT count(*) FROM latest_candidates)>p_offset+p_limit) ELSE '{}'::jsonb END
 INTO result;
 RETURN result;
 END IF;
