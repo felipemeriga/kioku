@@ -13,9 +13,10 @@ from uuid import uuid4
 
 import httpx
 from fastapi import HTTPException
+from postgrest.exceptions import APIError
 
 from db.client import get_supabase_thread_safe
-from services.ai.accounting import record_job_usage
+from services.ai.accounting import is_deleted_usage_reference, record_job_usage
 from services.ai.client import ExecutionError, completed_event_result
 from services.ai.evidence import (
     BufferedBootstrapCitations,
@@ -729,11 +730,19 @@ def acknowledge_committed_turn(turn: dict, message_id: str, *, scope=None):
     request = turn["request"]
     client = client_for(scope, request["operation"], request["profile"])
     try:
-        get_supabase_thread_safe().table("tsukai_native_usage").update(
-            {
-                "message_id": message_id,
-            }
-        ).eq("job_id", turn["job_id"]).eq("owner_id", turn["owner_id"]).execute()
+        sb = get_supabase_thread_safe()
+        try:
+            sb.table("tsukai_native_usage").update({"message_id": message_id}).eq(
+                "job_id", turn["job_id"]
+            ).eq("owner_id", turn["owner_id"]).execute()
+        except APIError as exc:
+            if not is_deleted_usage_reference(exc, "message_id"):
+                raise
+            # Deleting a published conversation may race the remote ACK.
+            # Keep accounting and finish ACK without restoring the removed link.
+            sb.table("tsukai_native_usage").update({"message_id": None}).eq(
+                "job_id", turn["job_id"]
+            ).eq("owner_id", turn["owner_id"]).execute()
         client.acknowledge(turn["job_id"], scope.caller, str(message_id))
         get_supabase_thread_safe().table("tsukai_chat_turns").update(
             {

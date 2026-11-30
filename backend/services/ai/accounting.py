@@ -1,8 +1,20 @@
 """Native per-job usage is a list-price equivalent, never API cash billing."""
 
+from postgrest.exceptions import APIError
+
 from db.client import get_supabase_thread_safe
 from services.ai.client import ExecutionResult
 from services.ai.scope import ExecutionScope
+
+
+def is_deleted_usage_reference(exc: APIError, field: str) -> bool:
+    # Only these optional links may disappear during conversation deletion.
+    # Owner/auth failures and unrelated constraints must remain visible.
+    return (
+        field in {"conversation_id", "message_id"}
+        and exc.code == "23503"
+        and f'"tsukai_native_usage_{field}_fkey"' in (exc.message or "")
+    )
 
 
 def record_native_usage(
@@ -29,9 +41,15 @@ def record_native_usage(
         "complete": bool(usage.get("complete", False)),
         "usage": result.usage,
     }
-    get_supabase_thread_safe().table("tsukai_native_usage").upsert(
-        row, on_conflict="job_id,attempt_id"
-    ).execute()
+    sb = get_supabase_thread_safe()
+    try:
+        sb.table("tsukai_native_usage").upsert(row, on_conflict="job_id,attempt_id").execute()
+    except APIError as exc:
+        if not row["conversation_id"] or not is_deleted_usage_reference(exc, "conversation_id"):
+            raise
+        # Match ON DELETE SET NULL even if deletion precedes this first insert.
+        row = {**row, "conversation_id": None}
+        sb.table("tsukai_native_usage").upsert(row, on_conflict="job_id,attempt_id").execute()
 
 
 def record_job_usage(
