@@ -49,6 +49,13 @@ when the supplied excerpt lacks the requested detail. For a dated issue recap, c
 session-day group in the supplied inventory and include each distinct issue; a short answer
 should not silently skip a session. When a code graph result identifies a file and line but
 the search excerpt lacks the implementation, use code_graph_lookup source for that exact line.
+For historical status, distinguish an earlier known state from the state verified at the cutoff.
+If a later change has no confirmed result, do not carry an older version or rollout state forward
+as if it were still verified. Say what was known on each date and what is unknown at the cutoff.
+Connect episodes only when their shared PR, ticket, commit, or matching component and change
+is supported. Generic words such as "fix", "main" or "tests passed" do not establish identity.
+Preserve source dates and identifiers exactly. Describe retrieved evidence as retrieved sources,
+not as material the user supplied or by internal payload field names.
 Return a complete standalone answer."""
 
 
