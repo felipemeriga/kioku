@@ -50,6 +50,9 @@ session-day group in the supplied inventory and include each distinct issue; a s
 should not silently skip a session. When a code graph result identifies a file and line but
 the search excerpt lacks the implementation, use code_graph_lookup source for that exact line.
 For historical status, distinguish an earlier known state from the state verified at the cutoff.
+If a requested PR outcome is missing but its number is known, make one targeted original-history
+lookup for that PR with strategy="original" and order="latest", preserving the user's scope and
+cutoff, before declaring the outcome unverified. An earlier open report is not a later status.
 If a later change has no confirmed result, do not carry an older version or rollout state forward
 as if it were still verified. Say what was known on each date and what is unknown at the cutoff.
 Connect episodes only when their shared PR, ticket, commit, or matching component and change
