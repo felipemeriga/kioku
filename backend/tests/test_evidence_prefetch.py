@@ -501,3 +501,98 @@ def test_weak_or_unranked_reports_do_not_block_semantic_recall(monkeypatch, scor
     evidence, calls = prefetch("Have we tried a similar approach?", "UTC", execute)
     assert [c["input"]["strategy"] for c in calls] == ["journal_guided", "semantic"]
     assert json.loads(evidence)["pages"] == [semantic]
+
+
+@pytest.mark.parametrize("spelling", ["PR42", "PR #42", "pull request 42"])
+def test_explicit_pr_prefetch_reads_latest_originals_with_the_requested_cutoff(
+    monkeypatch, spelling
+):
+    monkeypatch.setattr("services.hindsight_memory.configured", lambda: True)
+
+    def execute(name, args):
+        if name == "search_agent_history":
+            return json.dumps(
+                {"status": "ok", "matches": [{"reference": "signed", "excerpt": "Review pending"}]}
+            )
+        return json.dumps({"status": "ok", "records": []})
+
+    _, calls = prefetch(
+        f"As of 2026-08-12, had {spelling} merged in sample-repo?",
+        "UTC",
+        execute,
+        folders=[{"id": "scoped-folder", "name": "sample-repo"}],
+    )
+    search = [c["input"] for c in calls if c["name"] == "search_agent_history"]
+    assert len(search) == 1
+    assert search[0]["query"] == "#42"
+    assert search[0]["strategy"] == "original"
+    assert search[0]["memory_sources"] == "originals"
+    assert search[0]["order"] == "latest"
+    assert search[0]["folder"] == "scoped-folder"
+    assert search[0]["as_of"] == "2026-08-12"
+    assert calls[-1]["input"]["reference"] == "signed"
+
+
+def test_exact_pr_lookup_preserves_all_compared_references_and_session(monkeypatch):
+    monkeypatch.setattr("services.hindsight_memory.configured", lambda: True)
+
+    def execute(name, args):
+        return json.dumps(
+            {
+                "status": "ok",
+                "matches": [{"reference": "signed", "excerpt": "Original"}],
+                "originals_searched": False,
+            }
+        )
+
+    _, calls = prefetch(
+        "Had we compared PR42 with #39 in session native-session-123 before 2026-08-12?",
+        "UTC",
+        execute,
+    )
+    args = calls[0]["input"]
+    assert args["query"] == "#39 #42"
+    assert args["session"] == "native-session-123"
+    assert args["as_of"] == "2026-08-11"
+
+
+@pytest.mark.parametrize(
+    "exact_result",
+    [
+        {"status": "ok", "matches": []},
+        {"status": "error", "detail": {"code": "evidence_query_timeout"}},
+    ],
+)
+def test_missing_exact_pr_keeps_the_original_full_question_search(monkeypatch, exact_result):
+    monkeypatch.setattr("services.hindsight_memory.configured", lambda: True)
+
+    def execute(name, args):
+        return json.dumps(
+            exact_result
+            if args["query"] == "#42"
+            else {"status": "ok", "matches": [], "journal_hints": []}
+        )
+
+    question = "As of 2026-08-12, had PR42 landed?"
+    _, calls = prefetch(question, "UTC", execute)
+    assert len(calls) == 2
+    assert calls[0]["input"]["query"] == "#42"
+    assert calls[1]["input"]["query"] == question
+    assert calls[1]["input"]["strategy"] == "semantic"
+    assert calls[1]["input"]["as_of"] == calls[0]["input"]["as_of"] == "2026-08-12"
+
+
+def test_pr_in_a_document_question_still_uses_document_retrieval():
+    _, calls = prefetch("What does the deployment manual say about PR42?", "UTC", lambda *_: "{}")
+    assert calls[0]["name"] == "knowledge_base_search"
+
+
+def test_code_identifiers_containing_pr_digits_are_not_pr_navigation(monkeypatch):
+    monkeypatch.setattr("services.hindsight_memory.configured", lambda: True)
+    _, calls = prefetch(
+        "Have we tested mypr42_suffix before?",
+        "UTC",
+        lambda *_: '{"status":"ok","matches":[],"journal_hints":[{"rerank_score":0.9}]}',
+    )
+    assert calls[0]["input"]["query"] == "Have we tested mypr42_suffix before?"
+    assert calls[0]["input"]["strategy"] == "journal_guided"

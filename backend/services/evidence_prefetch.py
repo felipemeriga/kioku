@@ -340,7 +340,29 @@ def prefetch(question, user_timezone, execute, *, filename=None, folders=(), rep
             pass
         return {"status": "error", "code": "invalid_history_result"}
 
-    first = decoded(run("search_agent_history", args))
+    # Explicit PR references are exact navigation anchors, not semantic guesses.
+    # A direct indexed lookup also avoids scoring a whole archive for common
+    # words in a long question. Keep scope, session and temporal bounds intact.
+    pull_requests = re.findall(r"\b(?:pr|pull[\s-]+request)\s*#?\s*(\d{1,10})\b", question, re.I)
+    first = None
+    if pull_requests and not overview:
+        identifiers = sorted(set(pull_requests + re.findall(r"(?<!\w)#(\d{1,10})\b", question)))
+        exact_args = {
+            **args,
+            "query": " ".join("#" + number for number in identifiers),
+            "order": "latest",
+            "strategy": "original",
+            "memory_sources": "originals",
+            "evidence_mode": "cached_preview",
+        }
+        exact = decoded(run("search_agent_history", exact_args))
+        if exact.get("status") == "ok" and exact.get("matches"):
+            args, first = exact_args, exact
+            semantic_fallback = False
+    # No exact evidence is not proof of absence. Preserve the previous full
+    # question path when the identifier lookup is empty or unavailable.
+    if first is None:
+        first = decoded(run("search_agent_history", args))
     # Reuse a strongly reranked report without adding semantic latency to an
     # already answered topic lookup. Weak/absent lexical matches still take the
     # semantic path. Historical cutoffs never use this revisable-report shortcut.
