@@ -841,6 +841,29 @@ def reconcile_pending():
                     }
                 ).eq("id", turn["id"]).eq("owner_id", turn["owner_id"]).execute()
             logger.warning("native chat outcome blocked for turn %s: %s", turn["id"], exc.code)
+        except APIError as exc:
+            # A subscriber can delete the conversation after this batch snapshot
+            # but before its publication RPC. Only a confirmed vanished turn is
+            # harmless; existing-turn authorization failures remain visible.
+            if exc.code == "42501" and exc.message == "execution ownership conflict":
+                try:
+                    present = (
+                        get_supabase_thread_safe()
+                        .table("tsukai_chat_turns")
+                        .select("id")
+                        .eq("id", turn["id"])
+                        .limit(1)
+                        .execute()
+                        .data
+                    )
+                except Exception:
+                    present = True  # Failed verification is not proof of deletion.
+                if not present:
+                    logger.debug("native reconciliation snapshot was deleted: %s", turn["id"])
+                    continue
+            logger.warning(
+                "native chat reconciliation failed for turn %s", turn["id"], exc_info=True
+            )
         except Exception:
             logger.warning(
                 "native chat reconciliation failed for turn %s", turn["id"], exc_info=True
