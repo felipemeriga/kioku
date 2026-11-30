@@ -66,7 +66,7 @@ def history_question(question):
         and re.search(rf"\b(?:{CUTOFF}|at|on|em)\b", low)
         and re.search(
             r"\b(?:merged|landed|deployed|deployment|promoted|promotion|tracked|reached"
-            r"|rollout|rollback|reverted|removed|status|version|image|artifact|tag)\b",
+            r"|rollout|rollback|reverted|removed|status|states?|merges?|version|image|artifact|tag)\b",
             low,
         )
     )
@@ -76,6 +76,8 @@ def history_question(question):
             r"\b(?:recorded work|agent history|original session|previous attempts?"
             r"|past sessions?)\b"
             r"|\b(?:did|have|had|were)\s+(?:we|i|you)\b"
+            r"|\b(?:did|has|had)\s+(?:our|my)\b.*"
+            r"\b(?:work|attempts?|experiments?|investigation)\b"
             r"|\b(?:we|i)\s+(?:worked|tried|discussed|investigated|had|changed|deployed"
             r"|merged|reverted|verified|tested|implemented|fixed|rolled back)\b"
             r"|\b(?:agent|session|journal)\s+(?:work|activity|records)\b"
