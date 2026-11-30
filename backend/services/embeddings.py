@@ -2,6 +2,7 @@ import os
 
 import voyageai
 from langsmith import traceable
+from voyageai.error import InvalidRequestError
 
 from services.query_cache import get_cached, set_cached
 
@@ -71,8 +72,27 @@ def embed_code_query(text: str) -> list[float]:
     return embedding
 
 
+def _embed_code_request(client: voyageai.Client, texts: list[str]) -> list[list[float]]:
+    """Split token-budget rejections without changing order or hiding other errors."""
+    try:
+        return client.embed(
+            texts, model=CODE_EMBEDDING_MODEL, input_type="document", output_dimension=1024
+        ).embeddings
+    except InvalidRequestError as exc:
+        message = str(exc).lower()
+        if len(texts) < 2 or not (
+            "max allowed tokens per submitted batch" in message
+            and "lower the number of tokens in the batch" in message
+        ):
+            raise
+        midpoint = len(texts) // 2
+        return _embed_code_request(client, texts[:midpoint]) + _embed_code_request(
+            client, texts[midpoint:]
+        )
+
+
 def embed_code_batch(texts: list[str]) -> list[list[float]]:
-    """Batch-embed code chunks with the code-tuned model, 128 per API call."""
+    """Embed up to 128 code chunks, splitting batches rejected for token budget."""
     if not texts:
         return []
     client = get_voyage_client()
@@ -80,8 +100,5 @@ def embed_code_batch(texts: list[str]) -> list[list[float]]:
     batch_size = 128
     for i in range(0, len(texts), batch_size):
         batch = texts[i : i + batch_size]
-        resp = client.embed(
-            batch, model=CODE_EMBEDDING_MODEL, input_type="document", output_dimension=1024
-        )
-        out.extend(resp.embeddings)
+        out.extend(_embed_code_request(client, batch))
     return out
