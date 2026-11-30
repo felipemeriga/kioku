@@ -33,6 +33,13 @@ NOW = datetime(2026, 11, 9, 2, tzinfo=timezone.utc)  # Still Sunday in São Paul
         ("At 17:20 UTC on November 13, 2026, was this image already deployed?", True),
         ("What does the deployment manual say about image tags as of November 13, 2026?", False),
         ("How are image versions defined?", False),
+        ("What did our August 4–6, 2026 work actually establish?", True),
+        ("What had my earlier experiment established?", True),
+        ("Compare cache states at the end of August 4 and August 6, 2026.", True),
+        ("Had the merge happened by August 6, 2026?", True),
+        ("How does our scheduler work?", False),
+        ("Which state does the parser use?", False),
+        ("What does the manual say about our August 2026 work?", False),
         ("By November 21, 2026, how had SES promotion changed?", True),
         (
             "On November 19, 2026, did switching back from a debug workflow "
@@ -596,3 +603,14 @@ def test_code_identifiers_containing_pr_digits_are_not_pr_navigation(monkeypatch
     )
     assert calls[0]["input"]["query"] == "Have we tested mypr42_suffix before?"
     assert calls[0]["input"]["strategy"] == "journal_guided"
+
+
+def test_possessive_work_recap_uses_history_with_the_complete_explicit_period():
+    _, calls = prefetch(
+        "What did our August 4–6, 2026 work actually establish?",
+        "UTC",
+        lambda *_: '{"status":"ok","matches":[]}',
+    )
+    assert calls[0]["name"] == "search_agent_history"
+    assert calls[0]["input"]["from_date"] == "2026-08-04"
+    assert calls[0]["input"]["through_date"] == "2026-08-06"

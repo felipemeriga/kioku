@@ -49,6 +49,16 @@ when the supplied excerpt lacks the requested detail. For a dated issue recap, c
 session-day group in the supplied inventory and include each distinct issue; a short answer
 should not silently skip a session. When a code graph result identifies a file and line but
 the search excerpt lacks the implementation, use code_graph_lookup source for that exact line.
+For historical status, distinguish an earlier known state from the state verified at the cutoff.
+If a requested PR outcome is missing but its number is known, make one targeted original-history
+lookup for that PR with strategy="original" and order="latest", preserving the user's scope and
+cutoff, before declaring the outcome unverified. An earlier open report is not a later status.
+If a later change has no confirmed result, do not carry an older version or rollout state forward
+as if it were still verified. Say what was known on each date and what is unknown at the cutoff.
+Connect episodes only when their shared PR, ticket, commit, or matching component and change
+is supported. Generic words such as "fix", "main" or "tests passed" do not establish identity.
+Preserve source dates and identifiers exactly. Describe retrieved evidence as retrieved sources,
+not as material the user supplied or by internal payload field names.
 Return a complete standalone answer."""
 
 
@@ -66,7 +76,7 @@ def history_question(question):
         and re.search(rf"\b(?:{CUTOFF}|at|on|em)\b", low)
         and re.search(
             r"\b(?:merged|landed|deployed|deployment|promoted|promotion|tracked|reached"
-            r"|rollout|rollback|reverted|removed|status|version|image|artifact|tag)\b",
+            r"|rollout|rollback|reverted|removed|status|states?|merges?|version|image|artifact|tag)\b",
             low,
         )
     )
@@ -76,6 +86,8 @@ def history_question(question):
             r"\b(?:recorded work|agent history|original session|previous attempts?"
             r"|past sessions?)\b"
             r"|\b(?:did|have|had|were)\s+(?:we|i|you)\b"
+            r"|\b(?:did|has|had)\s+(?:our|my)\b.*"
+            r"\b(?:work|attempts?|experiments?|investigation)\b"
             r"|\b(?:we|i)\s+(?:worked|tried|discussed|investigated|had|changed|deployed"
             r"|merged|reverted|verified|tested|implemented|fixed|rolled back)\b"
             r"|\b(?:agent|session|journal)\s+(?:work|activity|records)\b"

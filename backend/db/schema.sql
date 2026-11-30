@@ -3256,6 +3256,124 @@ IF identifier_query IS NOT NULL AND EXISTS (
  recall_query := identifier_query;
 END IF;
 
+-- Latest ordering depends only on event metadata. Select the authorized page
+-- before scoring its fragments; relevance and chronological discovery are unchanged.
+IF p_order='latest' THEN
+WITH terms AS MATERIALIZED (
+ SELECT DISTINCT lower(t) term,
+  ('('||plainto_tsquery('simple',t)::text||
+    CASE WHEN plainto_tsquery('english',t)::text<>''
+    THEN ' | '||plainto_tsquery('english',t)::text ELSE '' END||')')::tsquery q
+ FROM unnest(p_terms) t WHERE length(t)>0
+), query AS NOT MATERIALIZED (
+ SELECT CASE WHEN count(*)>0 THEN string_agg('('||q::text||')',' | ')::tsquery END q
+ FROM terms
+), latest_candidates AS MATERIALIZED (
+ SELECT DISTINCT c.session_id,c.event_id,c.folder_id,e.event_at,e.record_sequence
+ FROM public.agent_memory_chunks c
+ JOIN public.agent_evidence_events e USING(session_id,event_id)
+ JOIN public.agent_evidence_sessions s ON s.id=c.session_id
+ JOIN public.agent_evidence_objects o ON o.session_id=c.session_id AND o.object_id=c.object_id
+ CROSS JOIN query
+ WHERE c.user_id=p_user_id AND c.folder_id=ANY(p_folder_ids)
+ AND e.user_id=p_user_id AND s.user_id=p_user_id AND s.deleted_at IS NULL
+ AND e.displayable AND NOT e.inherited AND o.memory_index_version>=1
+ AND o.committed_revision IS NOT NULL
+ AND CASE WHEN recall_query IS NOT NULL THEN c.lexemes@@recall_query
+     WHEN wide_search THEN c.lexemes@@(SELECT q FROM query)
+     ELSE query.q IS NULL OR c.lexemes@@query.q END
+ AND (p_after IS NULL OR e.event_at>=p_after) AND (p_before IS NULL OR e.event_at<p_before)
+ AND (p_session IS NULL OR starts_with(s.native_session_id,p_session) OR s.id::text=p_session)
+), latest_keys AS MATERIALIZED (
+ SELECT * FROM latest_candidates
+ ORDER BY event_at DESC NULLS LAST,session_id,record_sequence,event_id
+ LIMIT greatest(1,least(p_limit,50)) OFFSET greatest(0,least(p_offset,10000))
+), matched AS MATERIALIZED (
+ SELECT c.session_id,c.event_id,c.object_id,c.char_start,c.char_length,c.folder_id,
+ e.event_at,e.role,e.event_type,e.record_sequence,e.call_id,e.source_truncated,
+ s.native_session_id,s.agent,s.manifest_revision,s.indexed_revision,
+ scores.matched_terms,
+ scores.term_count + scores.identifier_boost
+ + CASE WHEN query.q IS NULL THEN 0 ELSE ts_rank_cd(c.lexemes,query.q,32) END relevance
+ FROM public.agent_memory_chunks c
+ JOIN public.agent_evidence_events e USING(session_id,event_id)
+ JOIN public.agent_evidence_sessions s ON s.id=c.session_id
+ JOIN public.agent_evidence_objects o ON o.session_id=c.session_id AND o.object_id=c.object_id
+ CROSS JOIN query
+ CROSS JOIN LATERAL (
+  WITH document AS MATERIALIZED (
+   -- Only boolean plainto_tsquery matching uses stripped vectors. Ranking uses c.lexemes.
+   SELECT CASE WHEN stripped_scoring THEN pg_catalog.strip(c.lexemes)
+               ELSE c.lexemes || ''::tsvector END AS lexemes
+  )
+  SELECT coalesce(array_agg(t.term), '{}'::text[]) matched_terms,
+   count(*) term_count,
+   coalesce(sum(CASE WHEN t.term=ANY(p_identifiers) THEN
+    CASE WHEN length(t.term)>=5 OR t.term~'[_0-9]' THEN 100 ELSE 0.25 END
+    ELSE 0 END),0) identifier_boost
+  FROM (
+   SELECT term FROM terms WHERE NOT stripped_scoring
+   AND CASE WHEN wide_search THEN (SELECT lexemes FROM document)@@q ELSE c.lexemes@@q END
+   UNION ALL
+   SELECT t.term FROM document d
+   CROSS JOIN LATERAL (SELECT term FROM terms WHERE d.lexemes@@q OFFSET 0) t
+   WHERE stripped_scoring
+  ) t
+ ) scores
+ WHERE c.user_id=p_user_id AND c.folder_id=ANY(p_folder_ids)
+ AND e.user_id=p_user_id AND s.user_id=p_user_id AND s.deleted_at IS NULL
+ AND e.displayable AND NOT e.inherited AND o.memory_index_version>=1
+ AND o.committed_revision IS NOT NULL
+ AND CASE WHEN recall_query IS NOT NULL THEN c.lexemes@@recall_query
+     WHEN wide_search THEN c.lexemes@@(SELECT q FROM query)
+     ELSE query.q IS NULL OR c.lexemes@@query.q END
+ AND (p_after IS NULL OR e.event_at>=p_after) AND (p_before IS NULL OR e.event_at<p_before)
+ AND (p_session IS NULL OR starts_with(s.native_session_id,p_session) OR s.id::text=p_session)
+ AND EXISTS (SELECT 1 FROM latest_keys k WHERE k.session_id=c.session_id AND k.event_id=c.event_id)
+), focused AS MATERIALIZED (
+ SELECT * FROM matched m WHERE
+ NOT EXISTS (SELECT 1 FROM matched x WHERE EXISTS (
+  SELECT 1 FROM unnest(x.matched_terms) t
+  WHERE t=ANY(p_identifiers) AND (length(t)>=5 OR t~'[_0-9]')))
+ OR EXISTS (SELECT 1 FROM unnest(m.matched_terms) t
+  WHERE t=ANY(p_identifiers) AND (length(t)>=5 OR t~'[_0-9]'))
+), events AS MATERIALIZED (
+ SELECT DISTINCT ON(session_id,event_id) * FROM focused
+ ORDER BY session_id,event_id,relevance DESC,char_start
+), ranked AS (
+ SELECT *,NULL::bigint AS temporal_rank FROM events
+), page AS (
+ SELECT * FROM ranked ORDER BY
+ CASE WHEN p_order='chronological' AND cardinality(p_terms)>0 THEN temporal_rank END ASC,
+ CASE WHEN p_order='relevance' OR (p_order='chronological' AND cardinality(p_terms)>0) THEN relevance END DESC,
+ CASE WHEN p_order='latest' THEN event_at END DESC NULLS LAST,
+ CASE WHEN p_order<>'latest' THEN event_at END ASC NULLS LAST,session_id,record_sequence,event_id
+ LIMIT greatest(1,least(p_limit,50)) OFFSET 0
+)
+SELECT jsonb_build_object(
+ 'matches',coalesce((SELECT jsonb_agg(to_jsonb(page)||jsonb_build_object('content_preview',e.content_preview) ORDER BY page.event_at DESC NULLS LAST,page.session_id,page.record_sequence,page.event_id)
+  FROM page JOIN public.agent_evidence_events e USING(session_id,event_id)),'[]'),
+ 'total_matches',(SELECT count(*) FROM latest_candidates),
+ 'has_more',(SELECT count(*) FROM latest_candidates)>p_offset+p_limit,
+ 'unmatched_identifiers',coalesce((SELECT jsonb_agg(i) FROM unnest(p_identifiers) i
+  WHERE NOT EXISTS (
+   SELECT 1 FROM public.agent_memory_chunks c
+   JOIN public.agent_evidence_objects o ON o.session_id=c.session_id AND o.object_id=c.object_id
+   JOIN latest_candidates k ON k.session_id=c.session_id AND k.event_id=c.event_id AND k.folder_id=c.folder_id
+   WHERE c.user_id=p_user_id AND o.memory_index_version>=1 AND o.committed_revision IS NOT NULL
+   AND EXISTS(SELECT 1 FROM unnest(p_terms) t WHERE lower(t)=i)
+   AND (recall_query IS NULL OR c.lexemes@@recall_query)
+   AND c.lexemes@@(plainto_tsquery('simple',i)||plainto_tsquery('english',i))
+  )),'[]'),
+ 'index_pending_objects',(SELECT count(*) FROM public.agent_evidence_objects o
+  JOIN public.agent_evidence_sessions s ON s.id=o.session_id
+  WHERE o.user_id=p_user_id AND o.folder_id=ANY(p_folder_ids) AND s.deleted_at IS NULL
+  AND o.kind='segment' AND o.committed_revision IS NOT NULL AND o.memory_index_version<2)
+)
+INTO result;
+RETURN result;
+END IF;
+
 WITH terms AS MATERIALIZED (
  SELECT DISTINCT lower(t) term,
   ('('||plainto_tsquery('simple',t)::text||
