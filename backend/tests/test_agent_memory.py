@@ -1603,3 +1603,10 @@ def test_pr_prefix_inside_a_code_identifier_is_preserved():
     from services.agent_memory import technical_terms
 
     assert technical_terms("Check mypr468 and pr468_suffix") == ["mypr468", "pr468_suffix"]
+
+
+@pytest.mark.parametrize("reference", ["PR468", "pr468", "PR 468", "pull request 468"])
+def test_pull_request_spellings_also_share_lexical_ranking_terms(reference):
+    from services.agent_memory import lexical_terms
+
+    assert lexical_terms(["Status of " + reference]) == lexical_terms(["Status of PR #468"])

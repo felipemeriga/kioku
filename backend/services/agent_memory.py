@@ -81,7 +81,7 @@ def lexical_terms(queries):
     }
     values = set()
     for query in queries:
-        low = query.lower()
+        low = re.sub(r"\b(?:pr|pull[\s-]+request)\s*#?\s*(\d{1,10})\b", r"pr \1", query.lower())
         values.update(word for word in WORD.findall(low) if word not in STOP and len(word) > 1)
         values.update(alias for phrase, alias in aliases.items() if phrase in low)
     return sorted(values)
