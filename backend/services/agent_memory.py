@@ -649,7 +649,7 @@ def search_memory(
         "p_after": after,
         "p_before": before,
         "p_session": session,
-        "p_order": "latest_page" if order == "latest" else order,
+        "p_order": "latest_page" if order == "latest" and strategy != "journal_guided" else order,
         "p_limit": limit,
         "p_offset": offset,
         "p_identifiers": identifiers,
