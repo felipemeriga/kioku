@@ -1,0 +1,2180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Project memory · Kioku prototype</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #070510;
+        --surface: #12091f;
+        --sunken: #0d0718;
+        --raised: #221035;
+        --line: #49335f;
+        --control: #8665a5;
+        --text: #faf7ff;
+        --muted: #c3b5d7;
+        --dim: #a497b8;
+        --pink: #ff1493;
+        --cyan: #00f0ff;
+        --green: #4fff9a;
+        --amber: #ffc247;
+        --red: #ff5d81;
+        font-family:
+          "IBM Plex Sans",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        font-size: 15px;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--ink);
+        color: var(--text);
+        line-height: 1.55;
+      }
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.55;
+      }
+      button,
+      a,
+      input,
+      select,
+      textarea {
+        outline-offset: 4px;
+      }
+      *:focus-visible {
+        outline: 2px solid var(--cyan);
+      }
+      button {
+        color: inherit;
+      }
+      svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        flex-shrink: 0;
+      }
+      button svg {
+        pointer-events: none;
+      }
+      .sprite {
+        position: absolute;
+        width: 0;
+        height: 0;
+        overflow: hidden;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 29px;
+        letter-spacing: -0.035em;
+        font-weight: 650;
+      }
+      h2 {
+        font-size: 21px;
+        letter-spacing: -0.02em;
+        font-weight: 600;
+      }
+      h3 {
+        font-size: 16px;
+        font-weight: 600;
+      }
+      small,
+      .small {
+        font-size: 12px;
+      }
+      p {
+        color: var(--muted);
+      }
+      code {
+        font-family: "IBM Plex Mono", SFMono-Regular, Consolas, monospace;
+        font-size: 12px;
+        color: var(--cyan);
+        background: #08202a;
+        padding: 3px 6px;
+        border-radius: 3px;
+      }
+      a {
+        color: var(--cyan);
+        text-decoration: none;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .dim {
+        color: var(--dim);
+      }
+      .pink {
+        color: var(--pink);
+      }
+      .flex {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .wrap {
+        flex-wrap: wrap;
+      }
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+      .icon-button {
+        border: 0;
+        background: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 4px;
+        color: var(--muted);
+      }
+      .icon-button:hover {
+        background: var(--raised);
+        color: white;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border: 1px solid var(--control);
+        border-radius: 4px;
+        background: transparent;
+        color: var(--text);
+        padding: 9px 14px;
+        white-space: nowrap;
+        font-size: 13px;
+        font-weight: 600;
+        min-height: 39px;
+      }
+      .btn:hover {
+        background: var(--raised);
+        border-color: #ba8be7;
+      }
+      .btn.primary {
+        background: var(--pink);
+        border-color: var(--pink);
+        color: #180719;
+      }
+      .btn.primary:hover {
+        background: #ff54b1;
+      }
+      .btn.quiet {
+        border-color: transparent;
+        color: var(--cyan);
+        background: none;
+        padding-left: 0;
+        padding-right: 0;
+      }
+      .btn.quiet:hover {
+        color: white;
+      }
+      .btn.danger {
+        border-color: #a34762;
+        color: #ff91ac;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 2px 7px;
+        font-size: 11px;
+        line-height: 1.6;
+        white-space: nowrap;
+        color: var(--muted);
+      }
+      .badge.success {
+        color: #8bf9bb;
+        border-color: #245a42;
+        background: #10271f;
+      }
+      .badge.inherited {
+        color: #c6a4ed;
+        background: #241332;
+        border-color: #5d3b7a;
+      }
+      .badge.local {
+        color: #7fe9ef;
+        background: #08252d;
+        border-color: #245b68;
+      }
+      .badge.warn {
+        color: #ffe0a1;
+        border-color: #715932;
+        background: #2b2214;
+      }
+      .dot {
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+        flex-shrink: 0;
+      }
+      .rail {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: 64px;
+        border-right: 1px solid var(--line);
+        background: #0b0614;
+        display: flex;
+        align-items: center;
+        flex-direction: column;
+        padding: 22px 10px;
+        gap: 22px;
+        z-index: 5;
+      }
+      .logo {
+        width: 39px;
+        height: 43px;
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--pink);
+        border-radius: 5px;
+        color: var(--pink);
+        font-size: 28px;
+        font-family: serif;
+        line-height: 1;
+      }
+      .rail .icon-button {
+        width: 40px;
+        height: 40px;
+      }
+      .rail .selected {
+        color: var(--pink);
+        background: #29102c;
+        border: 1px solid #71305d;
+      }
+      .rail .bottom {
+        margin-top: auto;
+        display: grid;
+        gap: 14px;
+      }
+      .avatar {
+        height: 29px;
+        width: 29px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        background: #281334;
+        color: #f896cf;
+        font-size: 12px;
+      }
+      .sidebar {
+        position: fixed;
+        inset: 0 auto 0 64px;
+        width: 218px;
+        border-right: 1px solid var(--line);
+        padding: 26px 15px;
+        background: #0a0612;
+        z-index: 4;
+      }
+      .side-heading {
+        padding: 0 12px 20px;
+        font-size: 13px;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .folder {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        padding: 9px 12px;
+        width: 100%;
+        border: 0;
+        color: var(--muted);
+        background: none;
+        text-align: left;
+        font-size: 13px;
+        border-radius: 4px;
+      }
+      .folder svg {
+        width: 16px;
+        height: 16px;
+      }
+      .folder:hover {
+        background: #1c1029;
+        color: white;
+      }
+      .folder.current {
+        color: #f7efff;
+        background: #271337;
+        border-left: 2px solid var(--pink);
+      }
+      .folder.sub {
+        padding-left: 35px;
+      }
+      .folder.sub2 {
+        padding-left: 49px;
+      }
+      .side-divider {
+        height: 1px;
+        background: var(--line);
+        margin: 20px 12px;
+      }
+      .sidebar-note {
+        margin: 16px 12px;
+        font-size: 12px;
+        line-height: 1.7;
+        color: var(--dim);
+      }
+      .app {
+        margin-left: 282px;
+        min-height: 100vh;
+      }
+      .topbar {
+        height: 66px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 34px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .topbar .separator {
+        color: #78648e;
+        margin: 0 2px;
+      }
+      .prototype {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--dim);
+        font-size: 11px;
+      }
+      .prototype .dot {
+        color: var(--pink);
+      }
+      main {
+        padding: 26px 38px 48px;
+        max-width: 1450px;
+        margin: auto;
+      }
+      .breadcrumb {
+        font-size: 12px;
+        color: var(--dim);
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 13px;
+        flex-wrap: wrap;
+      }
+      .breadcrumb svg {
+        width: 14px;
+        height: 14px;
+      }
+      .folder-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 22px;
+      }
+      .folder-heading p {
+        font-size: 13px;
+        margin-top: 2px;
+      }
+      .scope-control {
+        display: flex;
+        align-items: center;
+        border: 1px solid var(--control);
+        border-radius: 4px;
+        background: var(--sunken);
+        padding-left: 11px;
+        gap: 8px;
+      }
+      .scope-control > svg {
+        color: #b9a5d0;
+        width: 16px;
+      }
+      .scope-control select {
+        border: 0;
+        color: var(--text);
+        background: transparent;
+        max-width: 210px;
+        padding: 9px 28px 9px 0;
+        font-size: 12px;
+        cursor: pointer;
+      }
+      .primary-tabs {
+        display: flex;
+        gap: 27px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 26px;
+        overflow-x: auto;
+        white-space: nowrap;
+      }
+      .primary-tabs button {
+        padding: 0 0 13px;
+        border: 0;
+        background: none;
+        color: var(--muted);
+        font-size: 13px;
+        position: relative;
+      }
+      .primary-tabs button.active {
+        color: var(--cyan);
+      }
+      .primary-tabs button.active:after {
+        content: "";
+        height: 2px;
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: var(--pink);
+      }
+      .section-heading {
+        display: flex;
+        gap: 20px;
+        align-items: flex-start;
+        justify-content: space-between;
+        margin-bottom: 22px;
+      }
+      .section-heading p {
+        font-size: 13px;
+        margin-top: 4px;
+        max-width: 60ch;
+      }
+      .section-tools {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding-top: 3px;
+      }
+      .sync-label {
+        font-size: 11px;
+        color: var(--dim);
+        white-space: nowrap;
+      }
+      .segmented {
+        display: flex;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 3px;
+        background: var(--sunken);
+        width: max-content;
+        gap: 2px;
+      }
+      .segmented button {
+        padding: 6px 13px;
+        background: none;
+        border: 0;
+        border-radius: 2px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .segmented button.active {
+        background: #332040;
+        color: #fff;
+      }
+      .scope-note {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 12px;
+        color: var(--muted);
+        padding: 12px 15px;
+        border: 1px solid #37415b;
+        background: #0c1220;
+        border-radius: 5px;
+        margin-bottom: 18px;
+      }
+      .scope-note svg {
+        color: #92b9df;
+        width: 17px;
+        height: 17px;
+      }
+      .scope-note button {
+        color: #a4e4ed;
+        font-size: 12px;
+        border: 0;
+        background: none;
+        padding: 0;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .content-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 245px;
+        gap: 24px;
+        margin-top: 19px;
+      }
+      .source-list {
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--surface);
+        overflow: hidden;
+      }
+      .list-heading {
+        padding: 13px 20px;
+        background: var(--sunken);
+        font-size: 11px;
+        color: var(--dim);
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        justify-content: space-between;
+      }
+      .source-row {
+        padding: 22px 20px;
+        display: grid;
+        grid-template-columns: 36px minmax(0, 1fr) auto;
+        gap: 13px;
+        border-bottom: 1px solid var(--line);
+        align-items: start;
+      }
+      .source-row:last-child {
+        border-bottom: 0;
+      }
+      .provider-icon {
+        display: grid;
+        place-items: center;
+        width: 35px;
+        height: 35px;
+        border-radius: 7px;
+        background: #20152e;
+        border: 1px solid #584469;
+        color: #f4effb;
+      }
+      .provider-icon svg {
+        width: 21px;
+        height: 21px;
+      }
+      .provider-icon.notion {
+        font-family: Georgia, serif;
+        font-size: 23px;
+        font-weight: bold;
+        color: #fff;
+      }
+      .provider-icon.jira {
+        background: #102244;
+        color: #75aaff;
+        border-color: #315282;
+      }
+      .source-title {
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        margin-bottom: 5px;
+        flex-wrap: wrap;
+      }
+      .source-title h3 {
+        font-size: 14px;
+      }
+      .source-path {
+        font-size: 12px;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+        max-width: 48ch;
+      }
+      .source-description {
+        font-size: 12px;
+        color: var(--dim);
+        margin-top: 7px;
+        max-width: 48ch;
+      }
+      .source-meta {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 13px;
+        font-size: 11px;
+        color: var(--dim);
+        flex-wrap: wrap;
+      }
+      .source-meta .good {
+        color: #8beeb8;
+      }
+      .source-meta .warn-text {
+        color: var(--amber);
+      }
+      .row-action {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        align-items: flex-end;
+      }
+      .row-action .btn {
+        font-size: 12px;
+        padding: 7px 11px;
+        min-height: 34px;
+      }
+      .row-action .status {
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .connect-row {
+        background: #100b1a;
+      }
+      .connect-row .source-description {
+        color: var(--muted);
+      }
+      .sidebar-panel {
+        padding-top: 3px;
+      }
+      .sidebar-panel h3 {
+        font-size: 13px;
+        margin-bottom: 10px;
+      }
+      .sidebar-panel p {
+        font-size: 12px;
+        line-height: 1.75;
+        max-width: 34ch;
+      }
+      .scope-tree {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        margin: 17px 0 20px;
+        font-size: 12px;
+      }
+      .tree-row {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 7px 0;
+        color: var(--dim);
+      }
+      .tree-row.active {
+        color: var(--text);
+      }
+      .tree-child {
+        margin-left: 7px;
+        padding-left: 17px;
+        border-left: 1px solid var(--line);
+      }
+      .scope-tree svg {
+        width: 15px;
+        height: 15px;
+        color: #b88de8;
+      }
+      .mini-rule {
+        height: 1px;
+        background: var(--line);
+        margin: 20px 0;
+      }
+      .plain-link {
+        border: 0;
+        background: none;
+        padding: 0;
+        color: var(--cyan);
+        font-size: 12px;
+        text-align: left;
+      }
+      .bottom-note {
+        margin-top: 16px;
+        display: flex;
+        gap: 7px;
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .bottom-note svg {
+        width: 15px;
+        height: 15px;
+      }
+      .empty-preview {
+        padding: 34px;
+        max-width: 65ch;
+      }
+      .memory-boundary {
+        margin-top: 28px;
+        border-top: 1px solid var(--line);
+        padding-top: 16px;
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .memory-boundary > svg {
+        width: 17px;
+        height: 17px;
+        color: #c498ee;
+        margin-top: 1px;
+      }
+      .memory-boundary strong {
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .activity-list {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--surface);
+        padding: 2px 20px;
+      }
+      .activity-item {
+        display: flex;
+        gap: 13px;
+        padding: 18px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .activity-item:last-child {
+        border: 0;
+      }
+      .activity-item > .event-icon {
+        width: 30px;
+        height: 30px;
+        display: grid;
+        place-items: center;
+        background: #251431;
+        border-radius: 50%;
+        color: #d9b4f7;
+        flex-shrink: 0;
+      }
+      .event-icon svg {
+        width: 15px;
+        height: 15px;
+      }
+      .activity-item h3 {
+        font-size: 13px;
+        margin-bottom: 4px;
+      }
+      .activity-item p {
+        font-size: 12px;
+        max-width: 65ch;
+      }
+      .activity-item time {
+        margin-left: auto;
+        white-space: nowrap;
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .activity-meta {
+        margin-top: 6px;
+        font-size: 11px;
+        color: var(--dim);
+      }
+      .filter-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+      .filter-row select {
+        background: var(--sunken);
+        border: 1px solid var(--control);
+        padding: 7px 10px;
+        color: var(--text);
+        border-radius: 4px;
+        font-size: 12px;
+      }
+      .preview-controls {
+        margin-top: 28px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 11px;
+        color: var(--dim);
+        flex-wrap: wrap;
+      }
+      .preview-controls select {
+        padding: 5px 8px;
+        background: var(--sunken);
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .prototype-mark {
+        border: 1px solid #5a3b70;
+        padding: 2px 6px;
+        border-radius: 3px;
+        color: #c7a8df;
+        font-size: 10px;
+      }
+      dialog {
+        position: fixed;
+        inset: 0 0 0 auto;
+        margin: 0;
+        padding: 0;
+        width: min(540px, 100vw);
+        max-width: 100vw;
+        height: 100dvh;
+        max-height: 100dvh;
+        border: 0;
+        border-left: 1px solid var(--control);
+        color: var(--text);
+        background: var(--surface);
+        box-shadow: -20px 0 80px #0007;
+      }
+      dialog::backdrop {
+        background: #020108ab;
+        backdrop-filter: blur(2px);
+      }
+      .drawer-form {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        min-height: 0;
+      }
+      .drawer-head {
+        padding: 24px 25px 20px;
+        border-bottom: 1px solid var(--line);
+        flex-shrink: 0;
+      }
+      .drawer-head .overline {
+        color: var(--dim);
+        font-size: 11px;
+        margin-bottom: 6px;
+      }
+      .drawer-head h2 {
+        font-size: 20px;
+        line-height: 1.35;
+      }
+      .drawer-head .icon-button {
+        align-self: flex-start;
+        margin-top: -4px;
+        margin-right: -5px;
+      }
+      .drawer-body {
+        padding: 24px 25px;
+        overflow-y: auto;
+        flex: 1;
+        min-height: 0;
+      }
+      .drawer-foot {
+        padding: 17px 25px;
+        border-top: 1px solid var(--line);
+        background: var(--sunken);
+        display: flex;
+        justify-content: flex-end;
+        align-items: center;
+        gap: 12px;
+        flex-shrink: 0;
+      }
+      .drawer-foot .left {
+        margin-right: auto;
+      }
+      .drawer-body p {
+        font-size: 13px;
+        line-height: 1.65;
+      }
+      .source-identity {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 22px;
+      }
+      .source-identity h3 {
+        font-size: 14px;
+        overflow-wrap: anywhere;
+      }
+      .source-identity p {
+        font-size: 12px;
+      }
+      .drawer-tabs {
+        display: flex;
+        gap: 22px;
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 22px;
+      }
+      .drawer-tabs button {
+        border: 0;
+        background: none;
+        padding: 0 0 11px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .drawer-tabs button.active {
+        color: var(--cyan);
+        border-bottom: 2px solid var(--pink);
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        margin-top: 20px;
+      }
+      .field > label,
+      .field > legend {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      input[type="text"],
+      select.input,
+      textarea {
+        width: 100%;
+        min-width: 0;
+        color: var(--text);
+        border: 1px solid var(--control);
+        border-radius: 4px;
+        background: var(--sunken);
+        padding: 10px 12px;
+        font-size: 13px;
+      }
+      textarea {
+        min-height: 82px;
+        resize: vertical;
+      }
+      input[readonly] {
+        color: #c6bbd5;
+        background: #160e22;
+      }
+      .help {
+        color: var(--dim);
+        font-size: 11px;
+        line-height: 1.6;
+      }
+      .notice {
+        padding: 12px 13px;
+        background: #0b2128;
+        border: 1px solid #315763;
+        border-radius: 5px;
+        font-size: 12px;
+        color: #b4dfe7;
+        margin: 18px 0;
+        display: flex;
+        gap: 9px;
+        align-items: flex-start;
+        line-height: 1.65;
+      }
+      .notice svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        margin-top: 2px;
+      }
+      .notice.warning {
+        background: #282016;
+        border-color: #6e5730;
+        color: #ffdfa0;
+      }
+      .notice.danger {
+        background: #2a1222;
+        border-color: #804253;
+        color: #ffc1d0;
+      }
+      .choice-box {
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 12px 13px;
+        margin-top: 9px;
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        font-size: 13px;
+      }
+      .choice-box:has(input:checked) {
+        border-color: #8c5bb3;
+        background: #24132f;
+      }
+      .choice-box input {
+        margin: 4px 0 0;
+        accent-color: var(--pink);
+      }
+      .choice-box strong {
+        font-size: 12px;
+        font-weight: 500;
+        display: block;
+      }
+      .choice-box small {
+        font-size: 11px;
+        color: var(--dim);
+        display: block;
+        margin-top: 3px;
+        line-height: 1.6;
+      }
+      .field-set {
+        border: 0;
+        margin: 0;
+        padding: 0;
+        min-width: 0;
+      }
+      .field-set legend {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 20px;
+        margin-bottom: 2px;
+      }
+      .project-option {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border-bottom: 1px solid var(--line);
+        padding: 13px 0;
+        font-size: 12px;
+      }
+      .project-option:last-child {
+        border: 0;
+      }
+      .project-option input {
+        accent-color: var(--pink);
+        flex-shrink: 0;
+      }
+      .project-option .project-key {
+        color: #bc9ed8;
+        min-width: 50px;
+        font-size: 11px;
+      }
+      .check-list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-top: 13px;
+      }
+      .check-list label {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .check-list input {
+        accent-color: var(--pink);
+      }
+      .detail-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        border-bottom: 1px solid var(--line);
+        padding: 13px 0;
+        font-size: 12px;
+      }
+      .detail-row span:first-child {
+        color: var(--dim);
+      }
+      .detail-row span:last-child {
+        text-align: right;
+        overflow-wrap: anywhere;
+        max-width: 65%;
+      }
+      .error-message {
+        font-size: 12px;
+        color: #ff9db6;
+        margin-top: 14px;
+      }
+      .toast {
+        position: fixed;
+        bottom: 24px;
+        left: calc(50% + 100px);
+        transform: translateX(-50%);
+        padding: 12px 18px;
+        background: #25172f;
+        border: 1px solid #8665a5;
+        border-left: 3px solid var(--cyan);
+        border-radius: 5px;
+        box-shadow: 0 10px 35px #0008;
+        z-index: 50;
+        font-size: 13px;
+        max-width: calc(100vw - 32px);
+        display: none;
+      }
+      .toast.visible {
+        display: block;
+      }
+      .spin {
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (min-width: 1600px) {
+        main {
+          padding-top: 30px;
+        }
+        .source-row {
+          padding-top: 25px;
+          padding-bottom: 25px;
+        }
+      }
+      @media (max-width: 1150px) {
+        .sidebar {
+          width: 190px;
+        }
+        .app {
+          margin-left: 254px;
+        }
+        main {
+          padding: 24px;
+        }
+        .content-grid {
+          grid-template-columns: minmax(0, 1fr) 205px;
+          gap: 20px;
+        }
+        .section-tools .sync-label {
+          display: none;
+        }
+        .source-row {
+          grid-template-columns: 32px minmax(0, 1fr);
+          gap: 12px;
+        }
+        .row-action {
+          grid-column: 2;
+          flex-direction: row;
+          align-items: center;
+          justify-content: space-between;
+          margin-top: 2px;
+        }
+        .source-meta {
+          margin-top: 10px;
+        }
+        .source-row .provider-icon {
+          width: 32px;
+          height: 32px;
+        }
+      }
+      @media (max-width: 900px) {
+        .sidebar {
+          display: none;
+        }
+        .app {
+          margin-left: 64px;
+        }
+        .topbar {
+          padding: 0 24px;
+        }
+        .content-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .sidebar-panel {
+          display: none;
+        }
+        .source-row {
+          grid-template-columns: 35px minmax(0, 1fr) auto;
+        }
+        .row-action {
+          grid-column: auto;
+          flex-direction: column;
+          align-items: flex-end;
+          margin: 0;
+        }
+        .folder-heading {
+          align-items: flex-start;
+        }
+        .section-heading {
+          gap: 12px;
+        }
+        .section-tools {
+          padding-top: 0;
+        }
+        .topbar {
+          height: 57px;
+        }
+      }
+      @media (max-width: 600px) {
+        .rail {
+          width: 51px;
+          padding: 15px 6px;
+          gap: 19px;
+        }
+        .rail .icon-button {
+          width: 35px;
+          height: 35px;
+        }
+        .logo {
+          width: 32px;
+          height: 36px;
+          font-size: 24px;
+        }
+        .app {
+          margin-left: 51px;
+        }
+        .topbar {
+          padding: 0 17px;
+          font-size: 11px;
+        }
+        .topbar .prototype {
+          font-size: 0;
+        }
+        .prototype .dot {
+          width: 5px;
+          height: 5px;
+        }
+        main {
+          padding: 18px 16px 30px;
+        }
+        .folder-heading {
+          display: block;
+          margin-bottom: 20px;
+        }
+        h1 {
+          font-size: 25px;
+        }
+        .folder-heading p {
+          font-size: 12px;
+        }
+        .scope-control {
+          margin-top: 14px;
+          width: max-content;
+          max-width: 100%;
+        }
+        .scope-control select {
+          font-size: 11px;
+          max-width: 225px;
+        }
+        .primary-tabs {
+          gap: 21px;
+          margin-bottom: 22px;
+        }
+        .primary-tabs button {
+          font-size: 12px;
+        }
+        .section-heading {
+          display: block;
+          margin-bottom: 18px;
+        }
+        h2 {
+          font-size: 19px;
+        }
+        .section-heading p {
+          font-size: 12px;
+        }
+        .section-tools {
+          margin-top: 13px;
+        }
+        .section-tools .btn {
+          min-height: 33px;
+          padding: 6px 10px;
+          font-size: 11px;
+        }
+        .scope-note {
+          align-items: flex-start;
+          font-size: 11px;
+          padding: 11px 12px;
+        }
+        .scope-note svg {
+          margin-top: 2px;
+        }
+        .source-row {
+          padding: 18px 14px;
+          grid-template-columns: 29px minmax(0, 1fr);
+          gap: 10px;
+        }
+        .provider-icon {
+          width: 29px !important;
+          height: 29px !important;
+        }
+        .source-title {
+          gap: 6px;
+        }
+        .source-title h3 {
+          font-size: 13px;
+        }
+        .badge {
+          font-size: 10px;
+        }
+        .source-path {
+          font-size: 11px;
+        }
+        .source-description {
+          font-size: 11px;
+        }
+        .source-meta {
+          font-size: 10px;
+          gap: 9px;
+        }
+        .row-action {
+          grid-column: 2;
+          flex-direction: row;
+          align-items: center;
+          justify-content: space-between;
+          margin-top: 2px;
+        }
+        .row-action .status {
+          font-size: 10px;
+        }
+        .row-action .btn {
+          font-size: 11px;
+          padding: 6px 10px;
+        }
+        .list-heading {
+          padding: 11px 14px;
+          font-size: 10px;
+        }
+        .memory-boundary {
+          font-size: 11px;
+        }
+        .drawer-head,
+        .drawer-body {
+          padding: 20px;
+        }
+        .drawer-foot {
+          padding: 15px 20px;
+        }
+        .toast {
+          left: 50%;
+        }
+        .activity-item {
+          gap: 9px;
+        }
+        .activity-item time {
+          font-size: 10px;
+        }
+        .activity-item p {
+          font-size: 11px;
+        }
+        .activity-item h3 {
+          font-size: 12px;
+        }
+        .filter-row {
+          align-items: flex-start;
+        }
+        .segmented button {
+          padding: 6px 10px;
+          font-size: 11px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *:before,
+        *:after {
+          animation: none !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="sprite" aria-hidden="true">
+      <defs>
+        <symbol id="i-folder" viewBox="0 0 24 24">
+          <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10H3Z" />
+        </symbol>
+        <symbol id="i-chat" viewBox="0 0 24 24">
+          <path d="M4 4h16v12H9l-5 4Z" />
+        </symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24">
+          <path
+            d="m9 3-1 3-3 1 1 3-2 2 2 2-1 3 3 1 1 3h6l1-3 3-1-1-3 2-2-2-2 1-3-3-1-1-3Z"
+          />
+          <circle cx="12" cy="12" r="3" />
+        </symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24">
+          <path d="m9 5 7 7-7 7" />
+        </symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24">
+          <path d="M12 5v14M5 12h14" />
+        </symbol>
+        <symbol id="i-home" viewBox="0 0 24 24">
+          <path d="m3 10 9-7 9 7M6 8v12h12V8M10 20v-7h4v7" />
+        </symbol>
+        <symbol id="i-refresh" viewBox="0 0 24 24">
+          <path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6" />
+        </symbol>
+        <symbol id="i-info" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v6m0-10v1" />
+        </symbol>
+        <symbol id="i-close" viewBox="0 0 24 24">
+          <path d="m6 6 12 12M6 18 18 6" />
+        </symbol>
+        <symbol id="i-link" viewBox="0 0 24 24">
+          <path
+            d="m10 14 4-4m-6 6-2 2a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m2 10a4 4 0 0 0 6 0l5-5a4 4 0 0 0-6-6l-2 2"
+            transform="translate(2 0) scale(.85 1)"
+          />
+        </symbol>
+        <symbol id="i-check" viewBox="0 0 24 24">
+          <path d="m5 12 4 4L19 6" />
+        </symbol>
+        <symbol id="i-branch" viewBox="0 0 24 24">
+          <circle cx="6" cy="5" r="2" />
+          <circle cx="6" cy="19" r="2" />
+          <circle cx="18" cy="5" r="2" />
+          <path d="M6 7v10m0-4h5a7 7 0 0 0 7-6" />
+        </symbol>
+        <symbol id="i-memory" viewBox="0 0 24 24">
+          <path
+            d="M8 4H6v4H3v8h3v4h12v-4h3V8h-3V4ZM8 9h8v6H8ZM8 1v3m8-3v3M8 20v3m8-3v3"
+          />
+        </symbol>
+        <symbol id="i-github" viewBox="0 0 24 24">
+          <path
+            fill="currentColor"
+            stroke="none"
+            d="M12 .8a11.2 11.2 0 0 0-3.54 21.82c.56.1.76-.24.76-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.29-1.25-1.64-1.25-1.64-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.22.44-2.22 1.15-3-.12-.28-.5-1.42.11-2.96 0 0 .94-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.14-1.45 3.08-1.15 3.08-1.15.61 1.54.23 2.68.12 2.96a4.3 4.3 0 0 1 1.15 3.01c0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.07c0 .3.2.65.77.54A11.2 11.2 0 0 0 12 .8Z"
+          />
+        </symbol>
+        <symbol id="i-jira" viewBox="0 0 24 24">
+          <path
+            fill="currentColor"
+            stroke="none"
+            d="m12 2 10 10-10 10L2 12Zm0 6-4 4 4 4 4-4Z"
+          />
+        </symbol>
+        <symbol id="i-out" viewBox="0 0 24 24">
+          <path d="M14 4h6v6M20 4 10 14M10 4H4v16h16v-6" />
+        </symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 7v5l3 2" />
+        </symbol>
+      </defs>
+    </svg>
+    <nav class="rail" aria-label="Main navigation">
+      <div class="logo" aria-label="Kioku">記</div>
+      <button class="icon-button" data-action="placeholder" aria-label="Chat">
+        <svg><use href="#i-chat" /></svg></button
+      ><button
+        class="icon-button selected"
+        data-action="placeholder"
+        aria-label="Documents"
+      >
+        <svg><use href="#i-folder" /></svg></button
+      ><button
+        class="icon-button"
+        data-action="placeholder"
+        aria-label="Settings"
+      >
+        <svg><use href="#i-settings" /></svg>
+      </button>
+      <div class="bottom"><div class="avatar" aria-label="Felipe">F</div></div>
+    </nav>
+    <aside class="sidebar" aria-label="Folders">
+      <div class="side-heading">
+        Folders<button
+          class="icon-button"
+          data-action="placeholder"
+          aria-label="New folder"
+        >
+          <svg><use href="#i-plus" /></svg>
+        </button>
+      </div>
+      <button class="folder" data-action="placeholder">
+        <svg><use href="#i-folder" /></svg>All documents
+      </button>
+      <div class="side-divider"></div>
+      <button class="folder" data-action="scope-root">
+        <svg><use href="#i-folder" /></svg>cosm</button
+      ><button class="folder sub" data-action="placeholder">
+        <svg><use href="#i-folder" /></svg>notion</button
+      ><button class="folder sub" data-action="placeholder">
+        <svg><use href="#i-folder" /></svg>repositories</button
+      ><button
+        class="folder sub2 current"
+        id="sidebar-repo"
+        data-action="scope-repo"
+      >
+        <svg><use href="#i-branch" /></svg>c360-lead</button
+      ><button class="folder sub2" data-action="placeholder">
+        <svg><use href="#i-branch" /></svg>cx-video-hub-cloud</button
+      ><button class="folder sub2" data-action="placeholder">
+        <svg><use href="#i-branch" /></svg>gitops
+      </button>
+      <div class="side-divider"></div>
+      <button class="folder" data-action="placeholder">
+        <svg><use href="#i-folder" /></svg>personal
+      </button>
+    </aside>
+    <div class="app">
+      <header class="topbar">
+        <svg style="width: 17px"><use href="#i-folder" /></svg><span>Kioku</span
+        ><span class="separator">/</span><span>Documents</span>
+        <div class="prototype">
+          <span class="dot"></span>Interactive prototype · sample data
+        </div>
+      </header>
+      <main>
+        <div class="breadcrumb" id="breadcrumb"></div>
+        <div class="folder-heading">
+          <div>
+            <h1 id="folder-name">c360-lead</h1>
+            <p id="folder-description">
+              Repository knowledge and connected project context.
+            </p>
+          </div>
+          <label class="scope-control"
+            ><svg><use href="#i-folder" /></svg
+            ><select id="scope" aria-label="Preview folder scope">
+              <option value="repo">c360-lead · Repository</option>
+              <option value="root">cosm · Root folder</option>
+            </select></label
+          >
+        </div>
+        <nav class="primary-tabs" aria-label="Folder sections">
+          <button data-action="placeholder">Briefing</button
+          ><button data-action="placeholder">Files</button
+          ><button data-action="placeholder">Status</button
+          ><button data-action="placeholder">Agents</button
+          ><button class="active" aria-current="page">Project memory</button>
+        </nav>
+        <div class="section-heading">
+          <div>
+            <h2>Project memory</h2>
+            <p>
+              Git is the source of truth. Add optional project context when you
+              need it.
+            </p>
+          </div>
+          <div class="section-tools">
+            <span class="sync-label" id="last-check"
+              >Last checked 4 min ago</span
+            ><button class="btn" data-action="sync-all">
+              <svg style="width: 15px; height: 15px">
+                <use href="#i-refresh" /></svg
+              >Sync sources
+            </button>
+          </div>
+        </div>
+        <div class="filter-row">
+          <div class="segmented" aria-label="Project memory views">
+            <button
+              class="active"
+              id="integrations-tab"
+              data-action="view-integrations"
+              aria-pressed="true"
+            >
+              Integrations</button
+            ><button
+              id="activity-tab"
+              data-action="view-activity"
+              aria-pressed="false"
+            >
+              Activity
+            </button>
+          </div>
+          <span class="small dim" id="source-count">2 connected sources</span>
+        </div>
+        <div id="integrations-view">
+          <div class="scope-note" id="scope-note"></div>
+          <div class="content-grid">
+            <section>
+              <div class="source-list">
+                <div class="list-heading">
+                  <span>Project sources</span><span>Connection &amp; sync</span>
+                </div>
+                <div id="sources"></div>
+              </div>
+              <div class="bottom-note">
+                <svg><use href="#i-info" /></svg
+                ><span
+                  >New repositories connect Git automatically when you run
+                  <code>kioku init</code>.</span
+                >
+              </div>
+            </section>
+            <aside class="sidebar-panel">
+              <h3 id="scope-panel-title">Connected at the right level</h3>
+              <p id="scope-panel-copy">
+                Share an account at the root. Choose the projects and pages
+                relevant to each repository.
+              </p>
+              <div class="scope-tree">
+                <div class="tree-row" id="tree-root">
+                  <svg><use href="#i-folder" /></svg>cosm
+                  <span class="badge">Root</span>
+                </div>
+                <div class="tree-child">
+                  <div class="tree-row active" id="tree-repo">
+                    <svg><use href="#i-branch" /></svg>c360-lead
+                  </div>
+                  <div class="tree-row">
+                    <svg><use href="#i-branch" /></svg>cx-video-hub-cloud
+                  </div>
+                  <div class="tree-row">
+                    <svg><use href="#i-branch" /></svg>gitops
+                  </div>
+                </div>
+              </div>
+              <div class="mini-rule"></div>
+              <h3>Keep the source behind the story</h3>
+              <p>
+                Tickets, pull requests and documents keep their dates and links
+                as they change.
+              </p>
+              <button
+                class="plain-link"
+                data-action="view-activity"
+                style="margin-top: 12px"
+              >
+                See recent activity
+              </button>
+            </aside>
+          </div>
+        </div>
+        <div id="activity-view" hidden>
+          <div class="scope-note">
+            <svg><use href="#i-clock" /></svg
+            ><span
+              >Changes from connected project sources. Original dates and source
+              links stay attached.</span
+            >
+          </div>
+          <div class="activity-list" id="activity-list"></div>
+        </div>
+        <div class="memory-boundary">
+          <svg><use href="#i-memory" /></svg
+          ><span
+            ><strong>Looking for a coding session?</strong> Agent journals and
+            originals stay in
+            <button class="plain-link" data-action="agents-note">Agents</button
+            >. Project memory connects your team’s external sources.</span
+          >
+        </div>
+        <div class="preview-controls">
+          <span class="prototype-mark">Prototype controls</span
+          ><label for="scenario">Show state</label
+          ><select id="scenario">
+            <option value="normal">Normal</option>
+            <option value="error">Notion needs access</option></select
+          ><button class="plain-link" data-action="reset-demo">
+            Reset sample</button
+          ><span>No accounts are connected by this preview.</span>
+        </div>
+      </main>
+    </div>
+    <dialog id="drawer" aria-labelledby="drawer-title">
+      <form class="drawer-form" id="source-form">
+        <div class="drawer-head">
+          <div class="flex">
+            <div class="grow">
+              <div class="overline" id="drawer-context">cosm / c360-lead</div>
+              <h2 id="drawer-title" tabindex="-1">Connect Jira</h2>
+            </div>
+            <button
+              type="button"
+              class="icon-button"
+              data-action="close-drawer"
+              aria-label="Close panel"
+            >
+              <svg><use href="#i-close" /></svg>
+            </button>
+          </div>
+        </div>
+        <div class="drawer-body" id="drawer-body"></div>
+        <div class="drawer-foot" id="drawer-foot"></div>
+      </form>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script>
+      "use strict";
+      const $ = (id) => document.getElementById(id);
+      const icon = (name) =>
+        `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
+      const initial = {
+        scope: "repo",
+        view: "integrations",
+        rootJira: false,
+        repoJira: false,
+        repoProjects: ["C360"],
+        rootProjects: ["C360", "PLATFORM"],
+        rootNotion: false,
+        repoNotion: false,
+        git: true,
+        gitBranches: "main, staging, production",
+        jiraFilters: { root: "", repo: "" },
+        notionPages: {
+          root: "Engineering / Playback architecture\nEngineering / Sports data services\nEngineering / Operations",
+          repo: null,
+        },
+        collectFlags: {},
+        error: false,
+        paused: {},
+        syncing: {},
+        events: [],
+      };
+      let state = structuredClone(initial),
+        panel = null,
+        lastFocus = null,
+        toastTimer;
+      const projects = [
+        ["C360", "360° Video Platform"],
+        ["PLATFORM", "Infrastructure & developer experience"],
+        ["SPORTS", "Sports data services"],
+      ];
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+      function checkedCollection(source, index) {
+        return (
+          state.collectFlags[`${state.scope}:${source}`]?.[index] !== false
+        );
+      }
+      function inherited(source) {
+        return (
+          state.scope === "repo" &&
+          ((source === "notion" && state.rootNotion && !state.repoNotion) ||
+            (source === "jira" && state.rootJira && !state.repoJira))
+        );
+      }
+      function connected(source) {
+        return source === "git"
+          ? state.git
+          : source === "notion"
+            ? state.scope === "root"
+              ? state.rootNotion
+              : state.repoNotion || state.rootNotion
+            : state.scope === "root"
+              ? state.rootJira
+              : state.repoJira || state.rootJira;
+      }
+      function provider(source) {
+        return source === "notion"
+          ? '<span class="provider-icon notion" aria-hidden="true">N</span>'
+          : `<span class="provider-icon ${source === "jira" ? "jira" : ""}" aria-hidden="true">${icon(source === "git" ? "github" : "jira")}</span>`;
+      }
+      function status(source) {
+        if (state.syncing[source]) return "Syncing…";
+        if (state.paused[source]) return "Paused";
+        if (source === "notion" && state.error) return "Needs access";
+        return "Up to date";
+      }
+      function row(source) {
+        const isConnected = connected(source),
+          isInherited = inherited(source),
+          root = state.scope === "root";
+        const name = { git: "GitHub", notion: "Notion", jira: "Jira" }[source];
+        const sourceLabel =
+          source === "git"
+            ? root
+              ? "cosm-eng · 3 repositories"
+              : "cosm-eng / c360-lead"
+            : source === "notion"
+              ? isConnected
+                ? "Cosm workspace / Engineering"
+                : "Pages, documents and their revisions"
+              : isConnected
+                ? "cosm-demo.atlassian.net"
+                : "Tickets, discussions and their history";
+        const badge =
+          source === "git"
+            ? `<span class="badge local">${root ? "Per repository" : "Added by init"}</span>`
+            : isInherited
+              ? '<span class="badge inherited">From cosm</span>'
+              : isConnected
+                ? `<span class="badge ${root ? "" : "local"}">${root ? "Root connection" : "Repository connection"}</span>`
+                : '<span class="badge">Optional</span>';
+        const desc =
+          source === "git"
+            ? "Commits, pull requests, reviews and merges."
+            : source === "notion"
+              ? isConnected
+                ? isInherited
+                  ? "Using the root connection. Narrow pages for this repository."
+                  : root
+                    ? "Engineering pages shared with repositories in this root."
+                    : "Pages connected only to this repository."
+                : "Add documentation and decisions alongside your Git history."
+              : isConnected
+                ? root
+                  ? "Projects shared with repositories in this root."
+                  : `Projects: ${(isInherited ? state.repoProjects : state.repoProjects).join(", ")}. Tickets, comments and status changes.`
+                : "Add tickets and discussions alongside your Git history. No Jira connection is required.";
+        return `<article class="source-row ${!isConnected ? "connect-row" : ""}">${provider(source)}<div><div class="source-title"><h3>${name}</h3>${badge}</div><div class="source-path">${sourceLabel}</div><p class="source-description">${desc}</p>${isConnected ? `<div class="source-meta"><span class="${source === "notion" && state.error ? "warn-text" : "good"}"><span class="dot"></span> ${status(source)}</span><span>${source === "git" ? (root ? "3 repositories" : "main · staging · production") : source === "notion" ? "30 pages" : `${root ? state.rootProjects.length : state.repoProjects.length} project${(root ? state.rootProjects.length : state.repoProjects.length) === 1 ? "" : "s"}`}</span></div>` : ""}</div><div class="row-action"><button class="btn ${!isConnected ? "primary" : ""}" data-action="open-source" data-source="${source}">${isConnected ? "Manage" : `Connect ${name}`}</button>${isConnected ? `<span class="status">${state.syncing[source] ? "Reading changes" : source === "notion" && state.error ? "Last attempt failed" : "Synced 4 min ago"}</span>` : ""}</div></article>`;
+      }
+      function render() {
+        const root = state.scope === "root";
+        $("scope").value = state.scope;
+        $("folder-name").textContent = root ? "cosm" : "c360-lead";
+        $("folder-description").textContent = root
+          ? "Company knowledge, repositories and shared connections."
+          : "Repository knowledge and connected project context.";
+        $("breadcrumb").innerHTML =
+          `${icon("home")}<span>›</span><button class="plain-link" data-action="scope-root">cosm</button>${root ? "" : "<span>›</span><span>repositories</span><span>›</span><span>c360-lead</span>"}`;
+        $("sidebar-repo").classList.toggle("current", !root);
+        $("scope-note").innerHTML =
+          icon(root ? "folder" : "link") +
+          `<span>${root ? "Connections added here can be used by repositories inside <strong>cosm</strong>. Each repository chooses its own scope." : 'Shared connections come from <button data-action="scope-root">cosm</button>. This repository chooses which projects and pages to use.'}</span>`;
+        $("sources").innerHTML = ["git", "notion", "jira"].map(row).join("");
+        $("source-count").textContent =
+          `${["git", "notion", "jira"].filter(connected).length} connected source${["git", "notion", "jira"].filter(connected).length === 1 ? "" : "s"}`;
+        $("tree-root").classList.toggle("active", root);
+        $("tree-repo").classList.toggle("active", !root);
+        $("integrations-view").hidden = state.view !== "integrations";
+        $("activity-view").hidden = state.view !== "activity";
+        ["integrations", "activity"].forEach((view) => {
+          $(`${view}-tab`).classList.toggle("active", state.view === view);
+          $(`${view}-tab`).setAttribute(
+            "aria-pressed",
+            String(state.view === view),
+          );
+        });
+        $("scenario").value = state.error ? "error" : "normal";
+        renderActivity();
+      }
+      function renderActivity() {
+        const events = [
+          ...state.events,
+          {
+            source: "git",
+            title: "Pull request #542 merged into main",
+            text: "Playback startup metrics · merge recorded from GitHub.",
+            time: "10:04 AM",
+            meta: "c360-lead · GitHub",
+          },
+          {
+            source: "notion",
+            title: "Engineering / Playback architecture updated",
+            text: "A new page revision was saved with its original edit date.",
+            time: "9:48 AM",
+            meta: "cosm · Notion",
+          },
+          {
+            source: "git",
+            title: "Staging branch moved to a new commit",
+            text: "The branch update is recorded separately from the main merge.",
+            time: "9:32 AM",
+            meta: "c360-lead · GitHub",
+          },
+        ];
+        $("activity-list").innerHTML = events
+          .map(
+            (e) =>
+              `<article class="activity-item"><div class="event-icon">${icon(e.source === "git" ? "branch" : e.source === "jira" ? "jira" : "folder")}</div><div class="grow"><h3>${esc(e.title)}</h3><p>${esc(e.text)}</p><div class="activity-meta">${esc(e.meta)}</div></div><time>${esc(e.time)}</time></article>`,
+          )
+          .join("");
+      }
+      function showToast(text) {
+        clearTimeout(toastTimer);
+        $("toast").textContent = text;
+        $("toast").classList.add("visible");
+        toastTimer = setTimeout(
+          () => $("toast").classList.remove("visible"),
+          3600,
+        );
+      }
+      function openPanel(source) {
+        panel = {
+          source,
+          tab: "settings",
+          mode: connected(source) ? "manage" : "connect",
+        };
+        lastFocus = document.activeElement;
+        renderPanel();
+        $("drawer").showModal();
+        $("drawer-title").focus();
+      }
+      function closePanel() {
+        if ($("drawer").open) $("drawer").close();
+        panel = null;
+        if (lastFocus?.isConnected) lastFocus.focus();
+      }
+      function tabs() {
+        return `<div class="drawer-tabs"><button type="button" class="${panel.tab === "settings" ? "active" : ""}" data-action="panel-settings">${panel.mode === "connect" ? "Connection" : "Settings"}</button><button type="button" class="${panel.tab === "sync" ? "active" : ""}" data-action="panel-sync">Sync details</button></div>`;
+      }
+      function sourceHeading() {
+        const source = panel.source;
+        return `<div class="source-identity">${provider(source)}<div class="grow"><h3>${source === "git" ? "cosm-eng / c360-lead" : source === "notion" ? "Cosm workspace" : "Cosm demo workspace"}</h3><p>${source === "git" ? "Connected through kioku init" : source === "notion" ? (panel.mode === "connect" ? "Sample workspace · no authentication required" : inherited(source) ? "Shared connection at cosm" : state.scope === "root" ? "Root connection at cosm" : "Repository connection") : connected(source) ? "Connected Jira account" : "Sample account · no authentication required"}</p></div></div>`;
+      }
+      function renderPanel() {
+        if (!panel) return;
+        const source = panel.source,
+          root = state.scope === "root",
+          isInherited = inherited(source),
+          isConnected = connected(source);
+        $("drawer-context").textContent = root
+          ? "cosm / Project memory"
+          : "cosm / c360-lead / Project memory";
+        $("drawer-title").textContent =
+          panel.mode === "confirm"
+            ? `Disconnect ${source === "git" ? "GitHub" : source === "notion" ? "Notion" : "Jira"}?`
+            : panel.mode === "connect"
+              ? `Connect ${source === "notion" ? "Notion" : source === "git" ? "GitHub" : "Jira"}`
+              : source === "jira" && isInherited
+                ? "Jira for c360-lead"
+                : `${source === "git" ? "GitHub" : source === "notion" ? "Notion" : "Jira"} connection`;
+        if (panel.mode === "confirm") {
+          $("drawer-body").innerHTML =
+            `<div class="notice danger">${icon("info")}<span>${root ? "Repositories using this root connection will stop receiving new changes." : "New changes will no longer be collected through this connection."} Previously saved project history will remain available.</span></div><p>This prototype only changes sample data.</p>`;
+          $("drawer-foot").innerHTML =
+            '<button type="button" class="btn" data-action="cancel-confirm">Keep connection</button><button type="button" class="btn danger" data-action="confirm-disconnect">Disconnect</button>';
+          return;
+        }
+        let html = sourceHeading() + tabs();
+        if (panel.tab === "sync") {
+          html += `${source === "notion" && state.error ? `<div class="notice warning">${icon("info")}<span><strong>One page is no longer shared.</strong><br>Share “Engineering / Operations” with the Notion integration, then retry.</span></div>` : ""}<div class="detail-row"><span>Status</span><span>${status(source)}</span></div><div class="detail-row"><span>Last successful sync</span><span>Today, 10:04 AM</span></div><div class="detail-row"><span>Collection</span><span>${source === "git" ? "Commits, PRs, reviews and branches" : source === "jira" ? "Tickets, comments and changelogs" : "Pages, content and revisions"}</span></div><div class="detail-row"><span>Connection belongs to</span><span>${isInherited ? "cosm · Root folder" : root ? "cosm · Root folder" : "c360-lead · Repository"}</span></div><div class="notice">${icon("clock")}<span>Updates keep the source’s original date. Previously saved history stays available when a source changes.</span></div><button type="button" class="btn" data-action="sync" data-source="${source}">${icon("refresh")}${state.error && source === "notion" ? "Retry sync" : "Sync now"}</button>`;
+          $("drawer-body").innerHTML = html;
+          $("drawer-foot").innerHTML =
+            '<button type="button" class="btn" data-action="close-drawer">Done</button>';
+          return;
+        }
+        if (source === "git") {
+          html += root
+            ? '<p>Each repository keeps its own Git connection. Run <code>kioku init</code> from a repository to add it to this root.</p><div class="field"><label>Repositories in cosm</label><button type="button" class="choice-box" data-action="open-repo-git">c360-lead <span class="badge success" style="margin-left:auto">Connected</span></button><div class="choice-box">cx-video-hub-cloud <span class="badge success" style="margin-left:auto">Connected</span></div><div class="choice-box">gitops <span class="badge success" style="margin-left:auto">Connected</span></div></div>'
+            : `<div class="field"><label for="git-repository">Repository</label><input id="git-repository" type="text" readonly value="cosm-eng/c360-lead"></div><div class="field"><label for="git-branches">Track branches</label><input id="git-branches" type="text" value="${esc(state.gitBranches)}"><span class="help">Keep merges and branch updates as separate project events.</span></div><fieldset class="field-set"><legend>Collect</legend><div class="check-list"><label><input type="checkbox" data-collect="0" ${checkedCollection("git", 0) ? "checked" : ""}> Commits and branch changes</label><label><input type="checkbox" data-collect="1" ${checkedCollection("git", 1) ? "checked" : ""}> Pull requests, reviews and merge dates</label></div></fieldset><div class="notice">${icon("info")}<span>This repository was added by <code>kioku init</code>. Its Git connection is independent of root-level Jira and Notion connections.</span></div>`;
+        }
+        if (source === "notion") {
+          html +=
+            panel.mode === "connect"
+              ? `<div class="notice">${icon("info")}<span>Notion is optional. This preview adds a sample workspace; no credentials are requested or saved.</span></div><fieldset class="field-set"><legend>Connect this workspace to</legend><label class="choice-box"><input type="radio" name="connection-scope" value="root" ${root ? "checked" : ""}><span><strong>cosm · Root folder</strong><small>Share this connection with repositories inside cosm.</small></span></label><label class="choice-box"><input type="radio" name="connection-scope" value="repo" ${root ? "disabled" : "checked"}><span><strong>c360-lead · Repository</strong><small>Use this connection only for this repository.</small></span></label></fieldset>`
+              : `<div class="notice">${icon("link")}<span>${isInherited ? "Using the Notion account connected at <strong>cosm</strong>. No second login is needed." : root ? "This optional connection is shared with repositories in cosm." : "This workspace is connected only to c360-lead."}</span></div>`;
+          html += `<div class="field"><label for="notion-pages">${root ? "Shared pages" : "Pages used by this repository"}</label><textarea id="notion-pages">${esc(state.notionPages[state.scope] ?? state.notionPages.root)}</textarea><span class="help">${root ? "Repositories can narrow this list to relevant pages." : "Choose relevant pages without changing another repository."}</span></div>${isInherited ? '<button type="button" class="plain-link" data-action="manage-root" style="margin-top:17px">Manage the connection at cosm</button>' : ""}`;
+        }
+
+        if (source === "jira") {
+          if (panel.mode === "connect") {
+            html += `<div class="notice">${icon("info")}<span>This is a design preview. Continue with the sample Jira account; no credentials are requested or saved.</span></div><div class="field"><label for="jira-site">Jira site</label><input id="jira-site" type="text" value="cosm-demo.atlassian.net" readonly></div><fieldset class="field-set"><legend>Connect this account to</legend><label class="choice-box"><input type="radio" name="connection-scope" value="root" ${root ? "checked" : ""}><span><strong>cosm · Root folder</strong><small>Share this connection with repositories inside cosm.</small></span></label><label class="choice-box"><input type="radio" name="connection-scope" value="repo" ${root ? "disabled" : "checked"}><span><strong>c360-lead · Repository</strong><small>Use this connection only for this repository.</small></span></label></fieldset>`;
+          } else {
+            html += `<div class="notice">${icon("link")}<span>${isInherited ? "Using the Jira account connected at <strong>cosm</strong>. These filters apply only to c360-lead." : root ? "Share the account here. Each repository can choose its own projects and ticket filter." : "This Jira connection belongs only to c360-lead."}</span></div>`;
+          }
+          html += `<fieldset class="field-set"><legend>${root ? "Available projects" : "Projects for this repository"}</legend>${projects.map(([key, name]) => `<label class="project-option"><input type="checkbox" name="jira-project" value="${key}" ${(root ? state.rootProjects : state.repoProjects).includes(key) ? "checked" : ""}><span class="project-key">${key}</span><span class="grow">${name}</span></label>`).join("")}</fieldset><div class="field"><label for="jira-filter">Ticket filter <span class="dim">(optional)</span></label><input id="jira-filter" type="text" value="${esc(state.jiraFilters[state.scope])}" placeholder='e.g. labels = "c360-lead"'><span class="help">Use a Jira query to narrow the selected projects.</span></div><fieldset class="field-set"><legend>Collect</legend><div class="check-list"><label><input type="checkbox" data-collect="0" ${checkedCollection("jira", 0) ? "checked" : ""}> Tickets, fields and relationships</label><label><input type="checkbox" data-collect="1" ${checkedCollection("jira", 1) ? "checked" : ""}> Comments and discussion</label><label><input type="checkbox" data-collect="2" ${checkedCollection("jira", 2) ? "checked" : ""}> Complete status and field history</label></div></fieldset>${isInherited ? '<button type="button" class="plain-link" data-action="manage-root" style="margin-top:20px">Manage the connection at cosm</button>' : ""}`;
+        }
+        if (isConnected && !isInherited && !(source === "git" && root)) {
+          html += `<div class="mini-rule"></div><div class="flex wrap"><button type="button" class="plain-link" data-action="toggle-pause">${state.paused[source] ? "Resume syncing" : "Pause syncing"}</button><button type="button" class="plain-link" style="color:#ff91ac;margin-left:auto" data-action="disconnect">Disconnect</button></div>`;
+        }
+        html +=
+          '<div id="form-error" class="error-message" role="alert"></div>';
+        $("drawer-body").innerHTML = html;
+        if (source === "git" && root) {
+          $("drawer-foot").innerHTML =
+            '<button type="button" class="btn" data-action="close-drawer">Done</button>';
+          return;
+        }
+        $("drawer-foot").innerHTML =
+          `<button type="button" class="btn" data-action="close-drawer">Cancel</button><button type="submit" class="btn primary">${panel.mode === "connect" ? `Connect ${source === "notion" ? "Notion" : source === "git" ? "GitHub" : "Jira"}` : isInherited ? "Save repository scope" : "Save changes"}</button>`;
+      }
+      function sync(source) {
+        if (!connected(source)) {
+          showToast("Connect this source first.");
+          return;
+        }
+        state.syncing[source] = true;
+        render();
+        if (panel?.source === source) renderPanel();
+        setTimeout(() => {
+          state.syncing[source] = false;
+          if (source === "notion") state.error = false;
+          state.events.unshift({
+            source,
+            title: `${source === "git" ? "GitHub" : source === "notion" ? "Notion" : "Jira"} sync completed`,
+            text: "Sample changes checked. Existing source dates were preserved.",
+            time: "Just now",
+            meta: `${state.scope === "root" ? "cosm" : "c360-lead"} · Preview action`,
+          });
+          render();
+          if (panel?.source === source) renderPanel();
+          $("last-check").textContent = "Last checked just now";
+          showToast(
+            "Sample sync completed. No external service was contacted.",
+          );
+        }, 850);
+      }
+      $("source-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!panel) return;
+        if (panel.source === "jira") {
+          const selected = [
+            ...document.querySelectorAll('input[name="jira-project"]:checked'),
+          ].map((el) => el.value);
+          if (!selected.length) {
+            $("form-error").textContent = "Select at least one Jira project.";
+            return;
+          }
+          const scope =
+            document.querySelector('input[name="connection-scope"]:checked')
+              ?.value || state.scope;
+          state.jiraFilters[scope] = $("jira-filter").value;
+          state.collectFlags[`${scope}:jira`] = [
+            ...document.querySelectorAll("[data-collect]"),
+          ].map((input) => input.checked);
+          if (scope === "root") {
+            state.rootJira = true;
+            state.rootProjects = selected;
+          } else {
+            if (panel.mode === "connect") state.repoJira = true;
+            state.repoProjects = selected;
+          }
+          if (panel.mode === "connect")
+            state.events.unshift({
+              source: "jira",
+              title: "Jira connected",
+              text: `${selected.join(", ")} ${selected.length === 1 ? "project" : "projects"} selected for ${scope === "root" ? "cosm" : "c360-lead"}.`,
+              time: "Just now",
+              meta: "Preview connection",
+            });
+        }
+        if (panel.source === "notion") {
+          const scope =
+            document.querySelector('input[name="connection-scope"]:checked')
+              ?.value || state.scope;
+          state.notionPages[scope] = $("notion-pages").value;
+          if (panel.mode === "connect") {
+            if (scope === "root") state.rootNotion = true;
+            else state.repoNotion = true;
+          }
+        }
+        if (panel.source === "git") {
+          state.git = true;
+          state.gitBranches = $("git-branches").value;
+          state.collectFlags[`${state.scope}:git`] = [
+            ...document.querySelectorAll("[data-collect]"),
+          ].map((input) => input.checked);
+        }
+        const wasConnect = panel.mode === "connect";
+        closePanel();
+        render();
+        showToast(
+          wasConnect ? "Sample connection added." : "Sample settings saved.",
+        );
+      });
+      $("scope").addEventListener("change", (e) => {
+        state.scope = e.target.value;
+        render();
+      });
+      $("scenario").addEventListener("change", (e) => {
+        state.error = e.target.value === "error";
+        if (state.error) state.rootNotion = true;
+        render();
+      });
+      $("drawer").addEventListener("cancel", (e) => {
+        e.preventDefault();
+        closePanel();
+      });
+      $("drawer").addEventListener("click", (e) => {
+        if (e.target === $("drawer")) {
+          const box = $("drawer").getBoundingClientRect();
+          if (
+            e.clientX < box.left ||
+            e.clientX > box.right ||
+            e.clientY < box.top ||
+            e.clientY > box.bottom
+          )
+            closePanel();
+        }
+      });
+      document.addEventListener("click", (e) => {
+        const el = e.target.closest("[data-action]");
+        if (!el) return;
+        const action = el.dataset.action,
+          source = el.dataset.source;
+        switch (action) {
+          case "placeholder":
+            showToast("This preview focuses on the Project memory tab.");
+            break;
+          case "agents-note":
+            showToast("Agent journals and originals stay in Agents.");
+            break;
+          case "scope-root":
+            state.scope = "root";
+            render();
+            break;
+          case "scope-repo":
+            state.scope = "repo";
+            render();
+            break;
+          case "view-integrations":
+            state.view = "integrations";
+            render();
+            break;
+          case "view-activity":
+            state.view = "activity";
+            render();
+            break;
+          case "open-source":
+            openPanel(source);
+            break;
+          case "close-drawer":
+            closePanel();
+            break;
+          case "panel-settings":
+            panel.tab = "settings";
+            renderPanel();
+            break;
+          case "panel-sync":
+            panel.tab = "sync";
+            renderPanel();
+            break;
+          case "sync":
+            sync(source);
+            break;
+          case "sync-all":
+            ["git", "notion", "jira"].filter(connected).forEach(sync);
+            break;
+          case "manage-root": {
+            const current = panel.source;
+            closePanel();
+            state.scope = "root";
+            render();
+            openPanel(current);
+            break;
+          }
+          case "open-repo-git":
+            closePanel();
+            state.scope = "repo";
+            render();
+            openPanel("git");
+            break;
+          case "toggle-pause":
+            state.paused[panel.source] = !state.paused[panel.source];
+            render();
+            renderPanel();
+            showToast(
+              state.paused[panel.source]
+                ? "Sample sync paused."
+                : "Sample sync resumed.",
+            );
+            break;
+          case "disconnect":
+            panel.mode = "confirm";
+            renderPanel();
+            break;
+          case "cancel-confirm":
+            panel.mode = "manage";
+            renderPanel();
+            break;
+          case "confirm-disconnect":
+            if (panel.source === "git") state.git = false;
+            else if (panel.source === "notion") {
+              if (state.scope === "root") state.rootNotion = false;
+              else state.repoNotion = false;
+            } else if (state.scope === "root") state.rootJira = false;
+            else state.repoJira = false;
+            closePanel();
+            render();
+            showToast(
+              "Sample connection disconnected. Saved history is preserved.",
+            );
+            break;
+          case "reset-demo":
+            state = structuredClone(initial);
+            render();
+            showToast("Sample reset.");
+            break;
+        }
+      });
+      render();
+      const tabBar = document.querySelector(".primary-tabs");
+      function revealActiveTab() {
+        if (tabBar.scrollWidth > tabBar.clientWidth)
+          tabBar.scrollLeft = tabBar.scrollWidth - tabBar.clientWidth;
+      }
+      requestAnimationFrame(revealActiveTab);
+      window.addEventListener("resize", revealActiveTab);
+    </script>
+  </body>
+</html>
