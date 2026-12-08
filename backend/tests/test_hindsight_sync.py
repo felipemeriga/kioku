@@ -139,3 +139,40 @@ def test_bank_creation_has_a_background_write_deadline(monkeypatch):
     monkeypatch.setattr(sync, "client", lambda: client)
     sync.ensure_bank("new-bank", "original")
     assert client.put.call_args.kwargs["timeout"] == 120
+
+
+def test_original_batch_upgrade_preserves_progress_and_retries_same_document(job, monkeypatch):
+    legacy_document = f"kioku-object-session-{job['source_sha']}-v1-b2048-p0"
+    job.update(
+        source_kind="original",
+        session_id="session",
+        next_part=1,
+        document_ids=[legacy_document],
+    )
+    items = [{"content": str(index)} for index in range(2177)]
+    monkeypatch.setattr(sync, "original_items", Mock(return_value=items))
+    client = Mock()
+    client.post.side_effect = [
+        httpx.ReadTimeout("lost acknowledgement"),
+        response(success=True, items_count=128),
+    ]
+    monkeypatch.setattr(sync, "client", lambda: client)
+    sb = Mock()
+    scoped_session = sb.table.return_value.select.return_value.eq.return_value.eq.return_value
+    live_session = scoped_session.is_.return_value.limit.return_value
+    live_session.execute.return_value.data = [{"id": "session"}]
+
+    with pytest.raises(httpx.ReadTimeout):
+        sync.process_job(sb, job)
+
+    checkpoint = sync.update.call_args.kwargs
+    assert checkpoint["next_part"] == 16
+    assert checkpoint["document_ids"][0] == legacy_document
+    sync.process_job(sb, dict(job, **checkpoint))
+
+    first, retry = [call.kwargs["json"]["items"] for call in client.post.call_args_list]
+    assert first == retry
+    assert [item["content"] for item in first] == [str(index) for index in range(2048, 2176)]
+    assert first[0]["document_id"].endswith("-b128-p16")
+    assert sync.update.call_args.kwargs["next_part"] == 17
+    assert sync.update.call_args.kwargs["status"] == "processing"
