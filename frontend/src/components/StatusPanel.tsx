@@ -448,7 +448,10 @@ export default function StatusPanel({ folderId }: { folderId: string }) {
                     : `${status.memory_index.completed_sources ?? 0} of ${status.memory_index.expected_sources ?? 0} archived sources indexed`}
                   {!!status.memory_index.failed_sources &&
                     ` · ${status.memory_index.failed_sources} waiting for retry`}
-                  {!!status.memory_index.pending_sources && " · Syncing"}
+                  {!!status.memory_index.pending_sources &&
+                    ` · ${status.memory_index.pending_sources} queued or syncing`}
+                  {!!status.memory_index.unqueued_sources &&
+                    ` · ${status.memory_index.unqueued_sources} not queued`}
                 </Typography>
               </Box>
               <Button
