@@ -16,6 +16,8 @@ from services.hindsight_memory import bank_name, configured, transport
 log = logging.getLogger(__name__)
 _guard = Lock()
 _tokenizer = None
+LEGACY_ORIGINAL_BATCH_SIZE = 2048
+ORIGINAL_BATCH_SIZE = 128
 
 
 def client():
@@ -380,24 +382,28 @@ def process_job(sb, job):
     if items is None:
         obsolete(c, path, sb, job)
         return
-    index = job["next_part"]
-    batch = items[index * 2048 : (index + 1) * 2048]
-    if not batch:
-        update(sb, job, status="completed", lease_until=None, error_code=None)
-        return
-    document = (
+    document_prefix = (
         "kioku-object-"
         + job["session_id"]
         + "-"
         + job["source_sha"]
         + "-v"
         + str(job["source_parser_version"])
-        + "-b2048-p"
-        + str(index)
     )
+    batch_prefix = f"{document_prefix}-b{ORIGINAL_BATCH_SIZE}-p"
+    index = job["next_part"]
+    if not any(document.startswith(batch_prefix) for document in job["document_ids"]):
+        # The persisted legacy cursor counts acknowledged 2048-fragment batches.
+        index *= LEGACY_ORIGINAL_BATCH_SIZE // ORIGINAL_BATCH_SIZE
+    end = (index + 1) * ORIGINAL_BATCH_SIZE
+    batch = items[index * ORIGINAL_BATCH_SIZE : end]
+    if not batch:
+        update(sb, job, status="completed", lease_until=None, error_code=None)
+        return
+    document = batch_prefix + str(index)
     # Persist the locator before the write so concurrent deletion can queue its purge.
     documents = list(dict.fromkeys([*job["document_ids"], document]))
-    update(sb, job, document_ids=documents)
+    update(sb, job, next_part=index, document_ids=documents)
     # This bounded write has an exact source hash and can be replayed after a lost response.
     response = c.post(
         path + "/memories",
@@ -427,10 +433,8 @@ def process_job(sb, job):
         job,
         next_part=index + 1,
         document_ids=documents,
-        status="completed" if (index + 1) * 2048 >= len(items) else "processing",
-        lease_until=None
-        if (index + 1) * 2048 >= len(items)
-        else datetime.now(timezone.utc).isoformat(),
+        status="completed" if end >= len(items) else "processing",
+        lease_until=None if end >= len(items) else datetime.now(timezone.utc).isoformat(),
         error_code=None,
     )
 
