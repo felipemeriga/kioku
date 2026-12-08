@@ -12,6 +12,7 @@ from anyio import fail_after
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
+from starlette.requests import ClientDisconnect
 
 from auth import get_current_user
 from db.client import get_supabase_thread_safe
@@ -124,10 +125,13 @@ async def prepare(request: Request):
     _feature()
     sb, user, scope = await run_in_threadpool(_key, request)
     body = bytearray()
-    async for chunk in request.stream():
-        body.extend(chunk)
-        if len(body) > 1024 * 1024:
-            fail("control_payload_too_large", 413)
+    try:
+        async for chunk in request.stream():
+            body.extend(chunk)
+            if len(body) > 1024 * 1024:
+                fail("control_payload_too_large", 413)
+    except ClientDisconnect:
+        fail("upload_interrupted", 408)
     try:
         data = BatchRequest.model_validate_json(body)
     except ValidationError:
@@ -162,6 +166,8 @@ async def upload(batch_id: str, object_id: str, request: Request):
                         await run_in_threadpool(body.write, chunk)
             except TimeoutError:
                 fail("upload_timeout", 408)
+            except ClientDisconnect:
+                fail("upload_interrupted", 408)
             return await run_in_threadpool(
                 store.upload, batch_id, object_id, body, digest.hexdigest(), length
             )

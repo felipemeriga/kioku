@@ -228,6 +228,40 @@ def test_authenticated_raw_range_and_attachment_metadata(monkeypatch):
     )
 
 
+@pytest.mark.parametrize("is_upload", [False, True])
+def test_interrupted_evidence_request_is_retryable_without_persisting(monkeypatch, is_upload):
+    import asyncio
+    from unittest.mock import Mock
+
+    from starlette.requests import Request
+
+    import routes.agent_evidence as module
+
+    store = Mock()
+    monkeypatch.setattr(module, "_feature", lambda: None)
+    monkeypatch.setattr(module, "_key", lambda request: (None, "user", None))
+    monkeypatch.setattr(module, "_key_store", lambda *args: store)
+    monkeypatch.setattr(module, "EvidenceStore", Mock(return_value=store))
+    messages = iter(
+        [
+            {"type": "http.request", "body": b"partial", "more_body": True},
+            {"type": "http.disconnect"},
+        ]
+    )
+
+    async def receive():
+        return next(messages)
+
+    request = Request({"type": "http"}, receive)
+    with pytest.raises(HTTPException) as captured:
+        asyncio.run(
+            module.upload("batch", "object", request) if is_upload else module.prepare(request)
+        )
+    assert captured.value.status_code == 408
+    store.upload.assert_not_called()
+    store.prepare.assert_not_called()
+
+
 @pytest.mark.parametrize("source", [b'{"type":"user","message":{"content":"original"}}\n', b""])
 def test_upload_route_passes_supported_file_to_real_storage_sdk(monkeypatch, source):
     """Exercise real SDK multipart encoding; BufferedRandom is not supported."""
