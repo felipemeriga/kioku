@@ -294,7 +294,7 @@ wheels = [
 
 [[package]]
 name = "backend"
-version = "0.3.151"
+version = "0.3.152"
 source = { virtual = "." }
 dependencies = [
     { name = "anthropic" },
