@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from postgrest.exceptions import APIError
 
 from db.client import get_supabase_thread_safe
 from routes.agent_evidence import router as agent_evidence_router
@@ -102,6 +103,15 @@ app.include_router(mihari_router, prefix="/api/watcher", include_in_schema=False
 
 
 log = logging.getLogger("kioku")
+
+
+@app.exception_handler(APIError)
+async def postgrest_exception_handler(request: Request, exc: APIError):
+    code = str(exc.code)
+    if code not in {"502", "503", "504", "520", "521", "522", "523", "524"}:
+        raise exc
+    log.warning("database gateway unavailable method=%s status=%s", request.method, code)
+    return JSONResponse(status_code=503, content={"detail": "Database temporarily unavailable"})
 
 
 @app.exception_handler(Exception)
