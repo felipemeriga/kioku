@@ -12,6 +12,7 @@ import shutil
 import tempfile
 import zlib
 from datetime import date, datetime, timedelta
+from time import sleep
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dateutil.parser import isoparse
@@ -42,6 +43,13 @@ def fail(code, status=409, **extra):
 
 def rpc(sb, name, args):
     try:
+        try:
+            return sb.rpc(name, args).execute().data
+        except Exception as exc:
+            if name != "claim_agent_evidence_upload" or str(getattr(exc, "code", "")) != "55P03":
+                raise
+        # A lock timeout rolled back the claim; retry the same object nonce once.
+        sleep(0.25)
         return sb.rpc(name, args).execute().data
     except Exception as exc:
         # Do not leak SQL inputs, source content or the provider exception body.

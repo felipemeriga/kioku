@@ -141,7 +141,16 @@ def test_bank_creation_has_a_background_write_deadline(monkeypatch):
     assert client.put.call_args.kwargs["timeout"] == 120
 
 
-def test_original_batch_upgrade_preserves_progress_and_retries_same_document(job, monkeypatch):
+@pytest.mark.parametrize(
+    "first_attempt",
+    [
+        httpx.ReadTimeout("lost acknowledgement"),
+        response(500, detail={"code": "retain_failed", "error_type": "TimeoutError"}),
+    ],
+)
+def test_original_batch_upgrade_preserves_progress_and_retries_same_document(
+    job, monkeypatch, first_attempt
+):
     legacy_document = f"kioku-object-session-{job['source_sha']}-v1-b2048-p0"
     job.update(
         source_kind="original",
@@ -153,7 +162,7 @@ def test_original_batch_upgrade_preserves_progress_and_retries_same_document(job
     monkeypatch.setattr(sync, "original_items", Mock(return_value=items))
     client = Mock()
     client.post.side_effect = [
-        httpx.ReadTimeout("lost acknowledgement"),
+        first_attempt,
         response(success=True, items_count=128),
     ]
     monkeypatch.setattr(sync, "client", lambda: client)

@@ -679,3 +679,23 @@ def test_rpc_failure_reports_safe_category_without_logging_source(db_code, expec
     assert f"db_code={db_code}" in caplog.text
     assert "sensitive SQL" not in caplog.text
     assert "private query" not in caplog.text
+
+
+def test_upload_claim_retries_a_rolled_back_lock_timeout(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    import services.agent_evidence as module
+
+    class LockTimeout(Exception):
+        code = "55P03"
+
+    sb = Mock()
+    receipt = {"nonce": "stable", "uploaded": False}
+    sb.rpc.return_value.execute.side_effect = [LockTimeout(), SimpleNamespace(data=receipt)]
+    monkeypatch.setattr(module, "sleep", Mock())
+    args = {"p_session_id": "s", "p_object_id": "o"}
+
+    assert module.rpc(sb, "claim_agent_evidence_upload", args) == receipt
+    assert sb.rpc.call_count == 2
+    assert sb.rpc.call_args_list[0] == sb.rpc.call_args_list[1]
