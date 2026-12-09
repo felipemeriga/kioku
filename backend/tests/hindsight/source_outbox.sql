@@ -36,6 +36,9 @@ BEGIN
  UPDATE public.hindsight_source_jobs SET lease_until=now()-interval '1 second'
  WHERE folder_id=folder AND source_identity=s2::text||'/same-object';
  ASSERT (SELECT source_identity FROM public.claim_hindsight_source_job())=s2::text||'/same-object','newer pending work starved an eligible retry';
+ UPDATE public.hindsight_source_jobs SET status='pending',lease_until=NULL
+ WHERE folder_id=folder AND source_kind='original';
+ ASSERT (SELECT source_identity FROM public.claim_hindsight_source_job())=s2::text||'/same-object','newer originals starved a pending backfill';
  UPDATE public.hindsight_source_jobs SET status='completed',bank_id='qa-bank',document_ids=ARRAY['qa-doc'] WHERE folder_id=folder;
  counts:=public.hindsight_folder_status(owner,folder);
  ASSERT (counts->>'completed_sources')::integer=3,'completed source accounting mismatch';

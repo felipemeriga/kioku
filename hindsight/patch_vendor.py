@@ -80,12 +80,25 @@ def patch_original_delta(path):
     path.write_text(source.replace(anchor, replacement))
 
 
+def patch_temporal_neighbor_batches(path):
+    source = path.read_text()
+    anchor = "            TEMPORAL_LATERAL_BATCH = 500"
+    replacement = """            # Bound each database command while keeping the same neighbors per unit.
+            TEMPORAL_LATERAL_BATCH = 32"""
+    if replacement in source:
+        return
+    if source.count(anchor) != 1:
+        raise RuntimeError("Pinned Hindsight temporal batch patch no longer matches")
+    path.write_text(source.replace(anchor, replacement))
+
+
 if __name__ == "__main__":
     spec = importlib.util.find_spec("hindsight_api")
     root = Path(spec.submodule_search_locations[0])
     patch(root / "engine/memory_engine.py")
     patch_original_timestamps(root / "engine/retain/fact_extraction.py")
     patch_original_delta(root / "engine/retain/orchestrator.py")
+    patch_temporal_neighbor_batches(root / "engine/memories/pg/links.py")
     http = root / "api/http.py"
     if "# Kioku originals can contain credentials:" not in http.read_text():
         patch_http_errors(http)

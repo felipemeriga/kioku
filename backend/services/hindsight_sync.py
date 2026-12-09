@@ -5,8 +5,11 @@ import json
 import logging
 from datetime import datetime, timedelta, timezone
 from threading import Lock
+from time import monotonic
 from urllib.parse import quote
 from uuid import NAMESPACE_URL, uuid5
+
+import httpx
 
 from db.client import get_supabase_thread_safe
 from services.agent_evidence import EvidenceStore
@@ -16,6 +19,7 @@ from services.hindsight_memory import bank_name, configured, transport
 log = logging.getLogger(__name__)
 _guard = Lock()
 _tokenizer = None
+_original_cache = None
 LEGACY_ORIGINAL_BATCH_SIZE = 2048
 ORIGINAL_BATCH_SIZE = 128
 
@@ -166,6 +170,7 @@ def text_parts(text):
 
 
 def original_items(sb, job):
+    global _original_cache
     store = EvidenceStore(sb, job["user_id"], job["folder_id"])
     sessions = (
         store._query("agent_evidence_sessions").eq("id", job["session_id"]).limit(1).execute().data
@@ -212,6 +217,20 @@ def original_items(sb, job):
         if not previous:
             raise ValueError("previous_parser_state_pending")
         state = dict(previous[0].get("parser_state") or {})
+    cache_key = (
+        job["id"],
+        job["user_id"],
+        job["folder_id"],
+        job["source_identity"],
+        job["source_sha"],
+        job["source_parser_version"],
+        json.dumps(state, sort_keys=True),
+    )
+    # Revalidate the live source and predecessor before reusing parsed fragments.
+    # Retain at most one archive, with durable cursors independent of this cache.
+    if _original_cache is not None and _original_cache[0] == cache_key:
+        return _original_cache[1]
+    _original_cache = None
     items = []
     for event in iter_segment(
         store.download(obj), descriptor, session, state, include_content=True
@@ -257,6 +276,7 @@ def original_items(sb, job):
                     "tags": ["source:original", "session:" + session["id"]],
                 }
             )
+    _original_cache = (cache_key, items)
     return items
 
 
@@ -410,6 +430,15 @@ def process_job(sb, job):
         json={"items": [dict(item, document_id=document) for item in batch], "async": False},
         timeout=300,
     )
+    if response.is_server_error:
+        # A database deadline permits replay under the same document identity.
+        # Keep the retry outside this lease to avoid overlapping a slow retain.
+        try:
+            detail = response.json().get("detail")
+        except (ValueError, AttributeError):
+            detail = None
+        if isinstance(detail, dict) and detail.get("error_type") == "TimeoutError":
+            raise httpx.ReadTimeout("Hindsight retain exceeded its database deadline")
     response.raise_for_status()
     result = response.json()
     if not result.get("success") or result.get("items_count") != len(batch):
@@ -476,23 +505,30 @@ def maintain():
                 sb.table("hindsight_purge_jobs").update({"error_code": type(exc).__name__}).eq(
                     "resource_key", purge["resource_key"]
                 ).execute()
-        for _ in range(2):
+        deadline = monotonic() + 20
+        for _ in range(8):
             jobs = sb.rpc("claim_hindsight_source_job", {}).execute().data or []
-            if jobs:
-                job = jobs[0]
-                try:
-                    process_job(sb, job)
-                except Exception as exc:
-                    log.warning(
-                        "hindsight sync failed source_job=%s code=%s", job["id"], type(exc).__name__
-                    )
-                    update(
-                        sb,
-                        job,
-                        status="failed",
-                        error_code=type(exc).__name__,
-                        lease_until=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
-                    )
+            if not jobs:
+                break
+            job = jobs[0]
+            try:
+                process_job(sb, job)
+            except Exception as exc:
+                code = (
+                    f"HTTP{exc.response.status_code}"
+                    if isinstance(exc, httpx.HTTPStatusError)
+                    else type(exc).__name__
+                )
+                log.warning("hindsight sync failed source_job=%s code=%s", job["id"], code)
+                update(
+                    sb,
+                    job,
+                    status="failed",
+                    error_code=code,
+                    lease_until=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+                )
+            if monotonic() >= deadline:
+                break
     finally:
         _guard.release()
 
