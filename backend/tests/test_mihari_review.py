@@ -6,6 +6,7 @@ import httpx
 import pytest
 from anthropic import BadRequestError
 from fastapi.testclient import TestClient
+from postgrest.exceptions import APIError
 
 from main import app
 from routes import mihari
@@ -14,6 +15,23 @@ from routes import mihari
 def test_legacy_force_init_pin_is_watcher_writable():
     assert not mihari._user_edited({"status": "pinned", "provenance": "agent_mcp"})
     assert mihari._user_edited({"status": "pinned", "provenance": "user_ui"})
+
+
+def test_report_plan_handles_postgrest_gateway_timeout(monkeypatch, caplog):
+    def unavailable():
+        raise APIError(
+            {"code": 522, "message": "Invalid JSON", "details": "<html>gateway body</html>"}
+        )
+
+    monkeypatch.setattr(mihari, "get_supabase", unavailable)
+    response = TestClient(app).post(
+        "/api/mihari/reports/plan",
+        headers={"Authorization": "Bearer rag_test"},
+        json={"folder_id": "22222222-2222-4222-8222-222222222222", "head_sha": "b" * 40},
+    )
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Database temporarily unavailable"}
+    assert "gateway body" not in caplog.text
 
 
 class Query:

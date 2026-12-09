@@ -2991,7 +2991,10 @@ BEGIN
  WHERE ((j.status='processing' AND j.lease_until<now()) OR
         (j.status IN ('pending','failed') AND coalesce(j.lease_until,'epoch'::timestamptz)<now()
          AND (SELECT count(*) FROM public.hindsight_source_jobs WHERE status='processing' AND source_kind=j.source_kind)<1))
- ORDER BY (j.status='processing') DESC, (j.source_kind='journal') DESC, j.created_at DESC
+ ORDER BY (j.status='processing') DESC, (j.source_kind='journal') DESC,
+          CASE WHEN j.source_kind='original' THEN (j.status='failed') END DESC,
+          CASE WHEN j.source_kind='original' AND j.status='failed' THEN j.lease_until END ASC,
+          j.created_at DESC, j.id
  FOR UPDATE SKIP LOCKED LIMIT 1;
  IF candidate IS NOT NULL THEN
   RETURN QUERY UPDATE public.hindsight_source_jobs SET status='processing',lease_until=now()+interval '10 minutes',

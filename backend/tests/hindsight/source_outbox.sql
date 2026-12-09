@@ -28,7 +28,14 @@ BEGIN
  UPDATE public.hindsight_source_jobs SET lease_until=now()-interval '1 second' WHERE id=job;
  ASSERT (SELECT id FROM public.claim_hindsight_source_job())=job,'expired lease not recovered';
  UPDATE public.hindsight_source_jobs SET lease_until=now()-interval '1 second' WHERE folder_id=folder AND source_identity=s1::text||'/same-object';
- ASSERT (SELECT source_kind FROM public.claim_hindsight_source_job())='original','journal processing blocked original lane';
+ UPDATE public.hindsight_source_jobs SET status='failed',lease_until=now()+interval '5 minutes',created_at=now()-interval '1 day'
+ WHERE folder_id=folder AND source_identity=s2::text||'/same-object';
+ ASSERT (SELECT source_identity FROM public.claim_hindsight_source_job())=s1::text||'/same-object','retry cooldown blocked pending originals';
+ UPDATE public.hindsight_source_jobs SET status='pending',lease_until=NULL
+ WHERE folder_id=folder AND source_identity=s1::text||'/same-object';
+ UPDATE public.hindsight_source_jobs SET lease_until=now()-interval '1 second'
+ WHERE folder_id=folder AND source_identity=s2::text||'/same-object';
+ ASSERT (SELECT source_identity FROM public.claim_hindsight_source_job())=s2::text||'/same-object','newer pending work starved an eligible retry';
  UPDATE public.hindsight_source_jobs SET status='completed',bank_id='qa-bank',document_ids=ARRAY['qa-doc'] WHERE folder_id=folder;
  counts:=public.hindsight_folder_status(owner,folder);
  ASSERT (counts->>'completed_sources')::integer=3,'completed source accounting mismatch';
