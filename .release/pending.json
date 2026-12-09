@@ -1,31 +1,41 @@
 {
-  "source_sha": "0abc7942e5d114ba08f2968b9da8aaa1a92e784f",
+  "source_sha": "7c0df8b11b6a57571d7ef1f8844666c782d4682b",
   "release_branch": "main",
   "versions": {
-    "backend": "0.3.152",
-    "mcp": "0.3.152"
+    "backend": "0.3.153",
+    "hindsight": "0.1.8",
+    "mcp": "0.3.153"
   },
   "release_levels": {
     "backend": "patch",
+    "hindsight": "patch",
     "mcp": "patch"
   },
   "major": false,
   "images": [
     {
       "package": "backend",
-      "version": "0.3.152",
+      "version": "0.3.153",
       "image": "felipemeriga1/kioku-backend",
       "context": "backend",
       "dockerfile": "backend/Dockerfile",
-      "tag": "0.3.152-0abc7942e5d1"
+      "tag": "0.3.153-7c0df8b11b6a"
+    },
+    {
+      "package": "hindsight",
+      "version": "0.1.8",
+      "image": "felipemeriga1/kioku-hindsight",
+      "context": ".",
+      "dockerfile": "hindsight/Dockerfile",
+      "tag": "0.1.8-7c0df8b11b6a"
     },
     {
       "package": "mcp",
-      "version": "0.3.152",
+      "version": "0.3.153",
       "image": "felipemeriga1/kioku-mcp",
       "context": "backend",
       "dockerfile": "backend/Dockerfile.mcp",
-      "tag": "0.3.152-0abc7942e5d1"
+      "tag": "0.3.153-7c0df8b11b6a"
     }
   ],
   "cli": false,
