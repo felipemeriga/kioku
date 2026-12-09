@@ -2994,6 +2994,7 @@ BEGIN
  ORDER BY (j.status='processing') DESC, (j.source_kind='journal') DESC,
           CASE WHEN j.source_kind='original' THEN (j.status='failed') END DESC,
           CASE WHEN j.source_kind='original' AND j.status='failed' THEN j.lease_until END ASC,
+          CASE WHEN j.source_kind='original' AND j.status='pending' THEN j.created_at END ASC,
           j.created_at DESC, j.id
  FOR UPDATE SKIP LOCKED LIMIT 1;
  IF candidate IS NOT NULL THEN
