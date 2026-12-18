@@ -1856,8 +1856,9 @@ END $$;
 CREATE OR REPLACE FUNCTION public.publish_agent_evidence_index(
     p_session_id uuid, p_object_id text, p_events jsonb, p_state jsonb, p_parser_version integer,
     p_complete boolean DEFAULT true)
-RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
-DECLARE s public.agent_evidence_sessions%ROWTYPE; e jsonb;
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public
+SET plan_cache_mode='force_custom_plan' AS $$
+DECLARE s public.agent_evidence_sessions%ROWTYPE; e jsonb; stats record; ready boolean;
 BEGIN
     SELECT * INTO s FROM public.agent_evidence_sessions WHERE id=p_session_id FOR UPDATE;
     IF NOT FOUND OR s.deleted_at IS NOT NULL THEN RETURN; END IF;
@@ -1883,31 +1884,32 @@ BEGIN
           parser_version=excluded.parser_version
       WHERE agent_evidence_events.parser_version<=excluded.parser_version;
     END LOOP;
-    -- Only established native call identities establish duplicate tool-result representations.
-    -- Prefer the richer retained result; all alternatives stay available through raw-records.
+    -- Only visible representations can win. Rank each native call once and
+    -- avoid rewriting tool results that an earlier batch already hid.
+    WITH ranked AS (
+      SELECT event_id, rank() OVER (
+        PARTITION BY stream_id,generation,event_type,call_id,turn_id
+        ORDER BY content_length DESC,record_sequence
+      ) AS preference
+      FROM public.agent_evidence_events
+      WHERE session_id=s.id AND event_type='tool_result' AND call_id IS NOT NULL AND displayable
+    )
     UPDATE public.agent_evidence_events e SET displayable=false
-      WHERE e.session_id=s.id AND e.event_type='tool_result' AND e.call_id IS NOT NULL
-      AND EXISTS(SELECT 1 FROM public.agent_evidence_events richer WHERE richer.session_id=e.session_id
-        AND richer.stream_id=e.stream_id AND richer.generation=e.generation
-        AND richer.event_type=e.event_type AND richer.call_id=e.call_id
-        AND richer.turn_id IS NOT DISTINCT FROM e.turn_id AND richer.displayable
-        AND (richer.content_length>e.content_length OR (richer.content_length=e.content_length
-          AND richer.record_sequence<e.record_sequence)));
+      FROM ranked r WHERE e.session_id=s.id AND e.event_id=r.event_id AND r.preference>1;
     UPDATE public.agent_evidence_sessions SET index_generation=index_generation+1 WHERE id=s.id;
     IF NOT p_complete THEN RETURN; END IF;
     UPDATE public.agent_evidence_objects SET indexed_parser_version=p_parser_version,parser_state=p_state
       WHERE session_id=s.id AND object_id=p_object_id AND indexed_parser_version<=p_parser_version;
+    SELECT count(*) AS total,min(event_at) AS first_at,max(event_at) AS last_at INTO stats
+      FROM public.agent_evidence_events WHERE session_id=s.id AND displayable AND NOT inherited;
+    SELECT NOT EXISTS(SELECT 1 FROM public.agent_evidence_objects
+      WHERE session_id=s.id AND kind='segment' AND committed_revision IS NOT NULL
+        AND indexed_parser_version<p_parser_version) INTO ready;
     UPDATE public.agent_evidence_sessions SET
-      event_count=(SELECT count(*) FROM public.agent_evidence_events WHERE session_id=s.id AND displayable AND NOT inherited),
-      first_event_at=(SELECT min(event_at) FROM public.agent_evidence_events WHERE session_id=s.id AND displayable AND NOT inherited),
-      last_event_at=(SELECT max(event_at) FROM public.agent_evidence_events WHERE session_id=s.id AND displayable AND NOT inherited),
+      event_count=stats.total,first_event_at=stats.first_at,last_event_at=stats.last_at,
       parser_version=GREATEST(parser_version,p_parser_version),
-      indexed_revision=CASE WHEN NOT EXISTS(SELECT 1 FROM public.agent_evidence_objects
-        WHERE session_id=s.id AND kind='segment' AND committed_revision IS NOT NULL
-          AND indexed_parser_version<p_parser_version) THEN manifest_revision ELSE indexed_revision END,
-      index_status=CASE WHEN NOT EXISTS(SELECT 1 FROM public.agent_evidence_objects
-        WHERE session_id=s.id AND kind='segment' AND committed_revision IS NOT NULL
-          AND indexed_parser_version<p_parser_version) THEN 'ready' ELSE 'pending' END WHERE id=s.id;
+      indexed_revision=CASE WHEN ready THEN manifest_revision ELSE indexed_revision END,
+      index_status=CASE WHEN ready THEN 'ready' ELSE 'pending' END WHERE id=s.id;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.agent_evidence_days(

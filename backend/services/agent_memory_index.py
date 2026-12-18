@@ -1,5 +1,7 @@
 """Bounded, retryable lexical indexing of already committed original segments."""
 
+from time import monotonic
+
 from services.agent_evidence import rpc
 from services.agent_evidence_models import PARSER_VERSION
 from services.agent_evidence_parser import iter_segment
@@ -21,7 +23,7 @@ def chunks_for_event(event):
         }
 
 
-def index_pending_memory(store, session, limit=8):
+def index_pending_memory(store, session, limit=8, *, deadline=None):
     pending = (
         store._query("agent_evidence_objects")
         .eq("session_id", session["id"])
@@ -36,6 +38,8 @@ def index_pending_memory(store, session, limit=8):
         or []
     )
     for obj in pending:
+        if deadline is not None and monotonic() >= deadline:
+            return
         state = {}
         descriptor = obj["descriptor"]
         if descriptor["first_record"] > 1:

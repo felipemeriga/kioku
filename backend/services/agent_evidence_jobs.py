@@ -6,6 +6,7 @@ import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
 from threading import Lock
+from time import monotonic
 
 from db.client import get_supabase_thread_safe
 from services.agent_evidence import EvidenceStore, enabled, rpc
@@ -16,7 +17,7 @@ from services.agent_evidence_purge import purge_evidence_outbox
 log = logging.getLogger(__name__)
 
 
-def process_session(sb, session):
+def process_session(sb, session, *, deadline=None):
     store = EvidenceStore(sb, session["user_id"], session["folder_id"])
     s = store.session(session["id"])
     pending = (
@@ -35,6 +36,8 @@ def process_session(sb, session):
     for obj in sorted(
         pending, key=lambda o: (o["stream_id"], o["generation"], o["descriptor"]["first_record"])
     ):
+        if deadline is not None and monotonic() >= deadline:
+            return
         descriptor = obj["descriptor"]
         state = {}
         if descriptor["first_record"] > 1:
@@ -111,7 +114,7 @@ def process_session(sb, session):
     # Derived recall indexing must not delay the original manifest's materialization.
     from services.agent_memory_index import index_pending_memory
 
-    index_pending_memory(store, s)
+    index_pending_memory(store, s, deadline=deadline)
 
 
 def purge_session(sb, s):
@@ -163,22 +166,28 @@ def purge_tombstoned_sessions(sb):
 
 def reap_evidence(sb, after_id=None):
     """A bounded sweep repairs enqueue loss AND stale materialized Storage heads."""
+    deadline = monotonic() + 60
     q = sb.table("agent_evidence_sessions").select("*").order("id")
     if after_id:
         q = q.gt("id", after_id)
     sessions = q.limit(25).execute().data
+    next_cursor = sessions[-1]["id"] if len(sessions) == 25 else None
     for s in sessions:
+        if monotonic() >= deadline:
+            next_cursor = after_id
+            break
         try:
             if s.get("deleted_at"):
                 if not s.get("purged_at"):
                     purge_session(sb, s)
             elif s["manifest_revision"] > 0:
-                process_session(sb, s)
+                process_session(sb, s, deadline=deadline)
         except Exception as exc:
             # No provider message/SQL inputs or original body in operational logs.
             log.warning(
                 "evidence maintenance failed session=%s code=%s", s["id"], type(exc).__name__
             )
+        after_id = s["id"]
     cutoff = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
     expired = (
         sb.table("agent_evidence_batches")
@@ -199,7 +208,7 @@ def reap_evidence(sb, after_id=None):
             ).eq("id", batch["id"]).execute()
         except Exception as exc:
             log.warning("evidence staging cleanup failed code=%s", type(exc).__name__)
-    return sessions[-1]["id"] if len(sessions) == 25 else None
+    return next_cursor
 
 
 def initialize_evidence_maintenance(ctx):
